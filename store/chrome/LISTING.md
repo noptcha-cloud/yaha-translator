@@ -5,6 +5,8 @@ Chrome 开发者后台不允许任何扩展程序操作页面，这些内容需�
 - 上传的包：`build/store/yaha-translator-1.0.0-chrome-webstore.zip`（manifest 在 zip 根部；`pnpm build:chrome` 后由 `build/chrome` 打出，不入库）
 - 图片都在本目录：`icon-128.png`、`1-bilingual-page.png`、`2-sign-in.png`、`3-settings.png`（1280×800）、`promo-small-440x280.png`
 
+发布者名称统一用 `yaha.ai`（三个商店一致）。欧洲经济区声明选「交易者账号」：插件关联的是带付费充值的商业服务。
+
 ## 商品详情
 
 名称和简短说明取自 manifest，不用填。默认语言是英文，建议再加一个「中文（简体）」的本地化说明。
@@ -91,7 +93,7 @@ Translate web content — full pages, selected text, text typed into input field
 | 主机权限 `<all_urls>` | `The extension translates whatever page the user chooses, so the content script must be able to run on any site; it also sends requests to the translation endpoint the user selects, which can be a self-hosted address.` |
 | clipboardRead（可选权限，如被问到） | `Only when the user enables clipboard translation: reads the clipboard text to translate it.` |
 
-**是否使用远程代码**——需要你决定怎么答。
+**是否使用远程代码**——已定：选「是」，粘贴下面的理由。
 
 事实：插件不从网络加载并执行自己的程序代码；但保留了上游的两个高级功能：用户可以在设置里手写 JS 钩子，或安装第三方「翻译插件」，这些脚本由内置的 JS 解释器（Sval）在沙箱里运行。
 
