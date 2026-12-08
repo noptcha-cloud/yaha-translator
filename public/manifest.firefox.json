@@ -1,5 +1,17 @@
 {
   "manifest_version": 2,
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "translator@yaha.ai",
+      "data_collection_permissions": {
+        "required": [
+          "websiteContent",
+          "authenticationInfo",
+          "personallyIdentifyingInfo"
+        ]
+      }
+    }
+  },
   "name": "__MSG_app_name__",
   "description": "__MSG_app_description__",
   "version": "1.0.0",
