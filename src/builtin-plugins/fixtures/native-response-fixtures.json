@@ -3,6 +3,7 @@
   "input": "hello",
   "expectedText": "你好",
   "responses": {
+    "Yaha": { "translations": [{ "text": "你好", "src": "en" }] },
     "Google": { "sentences": [{ "trans": "你好" }], "src": "en" },
     "Google2": [["你好"], ["en"]],
     "GoogleCloud": {

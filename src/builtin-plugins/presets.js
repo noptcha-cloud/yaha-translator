@@ -1,5 +1,6 @@
 import {
   GEMINI_INTERACTIONS_URL,
+  OPT_TRANS_YAHA,
   OPT_TRANS_BUILTINAI,
   OPT_TRANS_SYSTEM_TTS,
   OPT_TRANS_LOCALAI,
@@ -37,6 +38,7 @@ import {
   OPT_TRANS_REQUESTY,
   OPT_TRANS_CUSTOMIZE,
 } from "../config/apiConstants";
+import { YAHA_TRANSLATE_URL } from "../config/yaha";
 
 // Vendor endpoints/models and compatibility Hook templates belong to compiled providers.
 // The caller supplies scene defaults; these overrides never rewrite saved instances.
@@ -62,6 +64,16 @@ const defaultAiApiOpts = {
 };
 
 export const NATIVE_PRESET_OVERRIDES = {
+  // yaha.ai 批量翻译端点。密钥不在这里：由后台在用户登录 yaha.ai 后自动领取并注入
+  // （见 libs/yaha.js），不进设置、不随 WebDAV 同步。
+  [OPT_TRANS_YAHA]: {
+    url: YAHA_TRANSLATE_URL,
+    useBatchFetch: true,
+    // 服务端对每段单独调用模型，一批 10 段在响应时间和请求数之间比较均衡。
+    batchSize: 10,
+    batchLength: 6000,
+    batchConcurrency: 4,
+  },
   [OPT_TRANS_BUILTINAI]: {
     sourceType: "builtin",
     placeholder: "[ ]",
@@ -236,6 +248,7 @@ export const NATIVE_PRESET_OVERRIDES = {
 };
 
 export const DEFAULT_ENABLED_API_TYPES = new Set([
+  OPT_TRANS_YAHA,
   OPT_TRANS_MICROSOFT,
   OPT_TRANS_GOOGLE,
   OPT_TRANS_GOOGLE_2,

@@ -10,6 +10,12 @@ const textCapabilities = [
   "chat",
 ];
 const contracts = {
+  Yaha: {
+    names: ["translate"],
+    batch: true,
+    stream: false,
+    usesMessages: false,
+  },
   BuiltinAI: {
     names: ["translate", "summarize", "detectLanguage"],
     batch: false,

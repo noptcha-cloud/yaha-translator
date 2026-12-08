@@ -101,6 +101,18 @@ import { installFileTranslationBackend } from "./fileTranslation/backend";
 import { restoreFileTranslationBridges } from "./fileTranslation/bridgeRecovery";
 import { ensureYoutubeBridgeRegistered } from "./libs/youtubeBridgeRegistration";
 import { installAsrCacheBackend } from "./subtitle/asr/cacheBackground";
+import {
+  MSG_YAHA_ACCOUNT,
+  MSG_YAHA_DISCONNECT,
+  MSG_YAHA_LOGIN,
+  YAHA_EXTENSION_URL,
+} from "./config/yaha";
+import {
+  disconnectYaha,
+  getYahaAccount,
+  loginYaha,
+  tryConnectYahaOnSiteVisit,
+} from "./libs/yaha";
 
 globalThis.__KISS_CONTEXT__ = "background";
 const diagnostics = createDiagnosticsBackend({
@@ -708,7 +720,12 @@ async function getUiLanguage() {
  * 监听扩展安装/升级事件 (onInstalled)。
  * 此时触发数据库默认初始化、右键菜单生成、CSP 网络过滤器注册、以及拉取网络订阅规则。
  */
-browser.runtime.onInstalled.addListener(async () => {
+browser.runtime.onInstalled.addListener(async (details) => {
+  // 首次安装：打开 yaha.ai 的插件页。已登录的话后台会在页面加载完成时自动连上账号，
+  // 没登录则页面上有登录入口，登录后同样自动连上。
+  if (details?.reason === "install") {
+    browser.tabs.create({ url: `${YAHA_EXTENSION_URL}?installed=1` });
+  }
   void ensureYoutubeBridgeRegistered();
   const uiLang = await getUiLanguage();
   await tryInitDefaultData(uiLang);
@@ -784,6 +801,9 @@ const handleCaptionCache = captionCacheBackend(browser, async () => {
 const activeImageTasks = new Map();
 
 const messageHandlers = {
+  [MSG_YAHA_ACCOUNT]: () => getYahaAccount(), // yaha.ai 连接状态与当日额度
+  [MSG_YAHA_LOGIN]: (args) => loginYaha(args),
+  [MSG_YAHA_DISCONNECT]: () => disconnectYaha(),
   [MSG_YOUTUBE_CAPTION_CACHE]: handleCaptionCache,
   [MSG_GET_FRAME_ID]: (_args, sender) =>
     Number.isInteger(sender?.frameId) ? sender.frameId : undefined,
@@ -905,6 +925,12 @@ const messageHandlers = {
     return { success: true };
   },
 };
+
+// 用户在 yaha.ai 登录后，标签页一加载完就静默领取 key，无需回到插件里做任何操作。
+browser.tabs?.onUpdated?.addListener?.((_tabId, changeInfo, tab) => {
+  if (changeInfo.status === "complete")
+    void tryConnectYahaOnSiteVisit(tab?.url);
+});
 
 /**
  * 注册全局统一的 runtime.onMessage 消息通道监听器。

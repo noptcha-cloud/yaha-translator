@@ -6,6 +6,9 @@ if (isHtmlDocument(document)) {
   // 标记全局运行上下文为 "content"，辅助 getContext() 判断运行宿主
   globalThis.__KISS_CONTEXT__ = "content";
 
+  // 在 yaha.ai 页面上标记插件已安装 / 已连接（非该站点时立即返回）
+  require("./libs/yahaSiteBridge").runYahaSiteBridge();
+
   // 启动通用翻译器前端业务逻辑
   require("./common").run();
 }

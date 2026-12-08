@@ -30,6 +30,7 @@ const {
   OPT_TRANS_MICROSOFT,
   OPT_TRANS_OPENAI,
   OPT_TRANS_TENCENT,
+  OPT_TRANS_YAHA,
 } = require("../config");
 const {
   getSettingWithDefault,
@@ -810,7 +811,7 @@ describe("settings storage migration", () => {
     });
   });
 
-  test("enables only the initial four services for a fresh installation", async () => {
+  test("enables only Yaha and the initial four services for a fresh installation", async () => {
     const setting = await getSettingWithDefault();
 
     expect(setting.transApis).toHaveLength(DEFAULT_API_LIST.length);
@@ -819,6 +820,7 @@ describe("settings storage migration", () => {
         .filter((api) => !api.isDisabled)
         .map((api) => api.apiType)
     ).toEqual([
+      OPT_TRANS_YAHA,
       OPT_TRANS_BUILTINAI,
       OPT_TRANS_GOOGLE,
       OPT_TRANS_GOOGLE_2,

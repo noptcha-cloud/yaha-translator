@@ -1,4 +1,5 @@
 import {
+  OPT_TRANS_YAHA,
   OPT_TRANS_LOCALAI,
   OPT_TRANS_GOOGLE,
   OPT_TRANS_GOOGLE_2,
@@ -34,6 +35,7 @@ import {
   OPT_TRANS_REQUESTY,
   OPT_TRANS_CUSTOMIZE,
 } from "../config";
+import { genYaha } from "./yaha";
 import { genGoogle, genGoogle2, genGoogleCloud } from "./google";
 import { genYandex, genYandexFree } from "./yandex";
 import { genMicrosoft, genAzureAI } from "./microsoft";
@@ -94,6 +96,7 @@ const genLocalAI = ({
 };
 
 const genReqFuncs = {
+  [OPT_TRANS_YAHA]: genYaha,
   [OPT_TRANS_LOCALAI]: genLocalAI,
   [OPT_TRANS_GOOGLE]: genGoogle,
   [OPT_TRANS_GOOGLE_2]: genGoogle2,

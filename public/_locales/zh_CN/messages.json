@@ -1,9 +1,9 @@
 {
   "app_name": {
-    "message": "简约翻译"
+    "message": "Yaha 翻译"
   },
   "app_description": {
-    "message": "开源双语对照翻译扩展，支持网页、YouTube双语字幕、划词、图片截图、PDF/EPUB文档及本地离线AI翻译。"
+    "message": "沉浸式双语对照翻译：登录 yaha.ai 即可免费翻译网页、划词与字幕。基于开源项目 KISS Translator。"
   },
   "translate_selection": {
     "message": "翻译 \"%s\""

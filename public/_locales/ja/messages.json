@@ -1,9 +1,9 @@
 {
   "app_name": {
-    "message": "シンプル翻訳"
+    "message": "Yaha Translator"
   },
   "app_description": {
-    "message": "ウェブ対訳、YouTube対訳字幕、選択辞書、画像・スクショ、PDF/EPUB、ローカルAI対応のオープンソース翻訳拡張。"
+    "message": "Bilingual webpage translation, free with a yaha.ai account: pages, selections and subtitles. Based on the open-source KISS Translator."
   },
   "translate_selection": {
     "message": "「%s」を翻訳"

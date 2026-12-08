@@ -1,9 +1,9 @@
 {
   "app_name": {
-    "message": "簡約翻譯"
+    "message": "Yaha 翻譯"
   },
   "app_description": {
-    "message": "開源雙語對照翻譯擴充功能，支援網頁、YouTube雙語字幕、劃詞、圖片截圖、PDF/EPUB文件及本機離線AI翻譯。"
+    "message": "沉浸式雙語對照翻譯：登入 yaha.ai 即可免費翻譯網頁、劃詞與字幕。基於開源專案 KISS Translator。"
   },
   "translate_selection": {
     "message": "翻譯 \"%s\""

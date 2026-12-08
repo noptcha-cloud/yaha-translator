@@ -2,7 +2,6 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import Header from "./Header";
-import { REVIEW_URL, SUPPORT_URL } from "./supportLinks";
 import { useI18n } from "../../hooks/I18n";
 import { newI18n } from "../../config/i18n";
 import { openFileTranslatePage } from "../../libs/navigation";
@@ -50,7 +49,7 @@ describe("Popup Header support menu", () => {
     window.open = originalWindowOpen;
   });
 
-  test("places support, settings and close in the content header", () => {
+  test("places settings and close in the content header without the upstream support menu", () => {
     const openSettings = jest.fn();
     const onClose = jest.fn();
     act(() =>
@@ -62,43 +61,16 @@ describe("Popup Header support menu", () => {
     expect(
       Array.from(buttons, (button) => button.getAttribute("aria-label"))
     ).toEqual([
-      "popup_support",
       "file_translate_title",
       "image_screenshot_translate",
       "setting",
       "close",
     ]);
-    act(() => buttons[3].click());
+    expect(container.querySelector('[aria-label="popup_support"]')).toBeNull();
+    act(() => buttons[2].click());
     expect(openSettings).toHaveBeenCalledTimes(1);
-    act(() => buttons[4].click());
+    act(() => buttons[3].click());
     expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  test("keeps the content support menu inside its shadow theme root", () => {
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    const shadow = host.attachShadow({ mode: "open" });
-    const themeRoot = document.createElement("div");
-    themeRoot.className = "kt-m3-root";
-    shadow.appendChild(themeRoot);
-    act(() => root.unmount());
-    root = createRoot(themeRoot);
-    act(() =>
-      root.render(<Header onClose={jest.fn()} openSettings={jest.fn()} />)
-    );
-    const sponsor = themeRoot.querySelector('[aria-label="popup_support"]');
-    act(() => sponsor.click());
-    const items = shadow.querySelectorAll('[role="menuitem"]');
-    expect(items).toHaveLength(2);
-    expect(document.body.querySelector('[role="menuitem"]')).toBeNull();
-    act(() => items[0].click());
-    expect(window.open).toHaveBeenCalledWith(
-      REVIEW_URL,
-      "_blank",
-      "noopener,noreferrer"
-    );
-    expect(shadow.querySelector('[role="menuitem"]')).toBeNull();
-    expect(shadow.activeElement).toBe(sponsor);
   });
 
   test("unsupported screenshot leaves popup open", async () => {
@@ -197,51 +169,7 @@ describe("Popup Header support menu", () => {
     close.mockRestore();
   });
 
-  test("places Sponsor before the window and settings actions", () => {
-    act(() => {
-      root.render(
-        <Header openSeparateWindow={jest.fn()} openSettings={jest.fn()} />
-      );
-    });
-
-    const sponsor = container.querySelector('[aria-label="popup_support"]');
-    const separate = container.querySelector(
-      '[aria-label="open_separate_window"]'
-    );
-    const settings = container.querySelector('[aria-label="setting"]');
-
-    expect(sponsor.compareDocumentPosition(separate)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
-    );
-    expect(separate.compareDocumentPosition(settings)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
-    );
-  });
-
-  test("keeps review and sponsorship actions in an anchored menu", () => {
-    act(() => {
-      root.render(
-        <Header openSeparateWindow={jest.fn()} openSettings={jest.fn()} />
-      );
-    });
-
-    const sponsor = container.querySelector('[aria-label="popup_support"]');
-    act(() => sponsor.click());
-
-    const menuItems = document.body.querySelectorAll('[role="menuitem"]');
-    expect(menuItems).toHaveLength(2);
-    expect(menuItems[0].textContent).toContain("comment_support");
-    expect(menuItems[1].textContent).toContain("appreciate_support");
-
-    act(() => menuItems[1].click());
-    expect(window.open).toHaveBeenCalledWith(
-      SUPPORT_URL,
-      "_blank",
-      "noopener,noreferrer"
-    );
-  });
-
-  test("opens the upstream store review page", () => {
+  test("shows the app name and version on the brand button", () => {
     act(() => {
       root.render(
         <Header openSeparateWindow={jest.fn()} openSettings={jest.fn()} />
@@ -249,15 +177,7 @@ describe("Popup Header support menu", () => {
     });
 
     expect(container.querySelector(".kt-popup-brand-button").title).toBe(
-      `${process.env.REACT_APP_NAME || "KISS Translator"} v${process.env.REACT_APP_VERSION}`
-    );
-    act(() => container.querySelector('[aria-label="popup_support"]').click());
-    act(() => document.body.querySelector('[role="menuitem"]').click());
-
-    expect(window.open).toHaveBeenCalledWith(
-      REVIEW_URL,
-      "_blank",
-      "noopener,noreferrer"
+      `${process.env.REACT_APP_NAME || "Yaha Translator"} v${process.env.REACT_APP_VERSION}`
     );
   });
 
@@ -329,7 +249,7 @@ describe("Popup Header support menu", () => {
 
     expect(
       container.querySelectorAll(".kt-popup-header__actions button")
-    ).toHaveLength(5);
+    ).toHaveLength(4);
     expect(
       container.querySelector('[aria-label="image_screenshot_translate"]')
     ).not.toBeNull();

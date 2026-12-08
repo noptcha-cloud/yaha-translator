@@ -36,13 +36,13 @@ export const I18N = {
   ...PROVIDER_PLUGINS_I18N,
   ...IMAGE_TRANSLATE_I18N,
   app_name: {
-    zh: `简约翻译`,
-    en: `KISS Translator`,
-    zh_TW: `簡約翻譯`,
-    ja: `KISS Translator`,
-    ko: `KISS Translator`,
-    tr: `KISS Translator`,
-    vi: "KISS Translator",
+    zh: `Yaha 翻译`,
+    en: `Yaha Translator`,
+    zh_TW: `Yaha 翻譯`,
+    ja: `Yaha Translator`,
+    ko: `Yaha Translator`,
+    tr: `Yaha Translator`,
+    vi: "Yaha Translator",
   },
   general: {
     zh: `通用`,
@@ -166,8 +166,8 @@ export const I18N = {
     zh: `README.md`,
     en: `README.en.md`,
     zh_TW: `README.md`,
-    ja: `README.ja.md`, // 假设的文件名
-    ko: `README.ko.md`, // 假设的文件名
+    ja: `README.en.md`,
+    ko: `README.en.md`,
     tr: `Readme.En.Md`,
     vi: "README.en.md",
   },

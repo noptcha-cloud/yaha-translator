@@ -5,10 +5,10 @@
   },
   "name": "__MSG_app_name__",
   "description": "__MSG_app_description__",
-  "version": "2.2.8",
+  "version": "1.0.0",
   "default_locale": "en",
-  "author": "Gabe<yugang2002@gmail.com>",
-  "homepage_url": "https://github.com/fishjar/kiss-translator",
+  "author": "yaha.ai (based on KISS Translator by Gabe)",
+  "homepage_url": "https://yaha.ai/extension",
   "background": {
     "service_worker": "background.js",
     "type": "module"

@@ -10,7 +10,7 @@ import {
   OPT_DICT_BING,
   OPT_SUG_YOUDAO,
   DEFAULT_HTTP_TIMEOUT,
-  OPT_TRANS_MICROSOFT,
+  OPT_TRANS_YAHA,
   OPT_LANGS_TO,
 } from "./api";
 import {
@@ -95,7 +95,7 @@ export const DEFAULT_INPUT_SHORTCUT = ["AltLeft", "KeyI"]; // 触发输入框翻
 export const DEFAULT_INPUT_RULE = {
   transOpen: true, // 是否开启输入框翻译功能
   blacklist: "", // 禁用输入框翻译的域名列表
-  apiSlug: OPT_TRANS_MICROSOFT, // 默认使用的翻译服务 API 标识
+  apiSlug: OPT_TRANS_YAHA, // 默认使用的翻译服务 API 标识
   fromLang: "auto", // 默认自动检测输入源语言
   toLang: "en", // 默认翻译目标语言为英文
   triggerShortcut: DEFAULT_INPUT_SHORTCUT, // 快捷键组合
@@ -144,7 +144,7 @@ export const DEFAULT_TRANBOX_SETTING = {
   fontSize: DEFAULT_TRANBOX_FONT_SIZE,
   transOpen: true, // 是否启用划词翻译功能
   blacklist: "", // 划词翻译禁用的域名列表
-  apiSlugs: [OPT_TRANS_MICROSOFT], // 启用的翻译 API (支持多选)
+  apiSlugs: [OPT_TRANS_YAHA], // 启用的翻译 API (支持多选)
   contextAwareTranslate: false,
   singleWordNoTrans: false, // 划词为单个单词时是否仅查询词典，不请求整句翻译服务
   autoFavWord: false, // 打开划词翻译框时自动收藏英文单词
@@ -194,7 +194,7 @@ export const OPT_ENHANCE_MOBILE_OFF = "mobile_off"; // 移动端浏览器中默�
 // --- 字幕翻译核心配置 ---
 export const DEFAULT_SUBTITLE_SETTING = {
   enabled: true, // 是否自动开启视频字幕翻译功能
-  apiSlug: OPT_TRANS_MICROSOFT, // 默认的字幕翻译接口
+  apiSlug: OPT_TRANS_YAHA, // 默认的字幕翻译接口
   segSlug: "-", // 智能 AI 断句/字幕合并的算法选择 ("-" 表示禁用 AI 段落合并)
   forceSubtitleRetranslate: false, // AI 断句服务与翻译服务不同时，是否强制使用翻译服务重翻译文
   chunkLength: 1000, // 新配置默认使用更短 AI 分块；已保存的用户值仍由存储配置优先覆盖
@@ -291,7 +291,7 @@ export const DEFAULT_FILE_TRANSLATE_SETTING = {
   pdf: {
     fromLang: "auto",
     toLang: "zh-CN",
-    apiSlug: OPT_TRANS_MICROSOFT,
+    apiSlug: OPT_TRANS_YAHA,
     promptSlug: "",
     textStyle: "style_none",
     parseMode: "smart",
@@ -305,14 +305,14 @@ export const DEFAULT_FILE_TRANSLATE_SETTING = {
     decisionModel: "laya-multilingual-int8",
   },
   txt: {
-    apiSlug: OPT_TRANS_MICROSOFT,
+    apiSlug: OPT_TRANS_YAHA,
     fromLang: "auto",
     toLang: "zh-CN",
     promptSlug: "",
     textStyle: "style_none",
   },
   image: {
-    apiSlug: OPT_TRANS_MICROSOFT,
+    apiSlug: OPT_TRANS_YAHA,
     fromLang: "auto",
     toLang: "zh-CN",
     promptSlug: "",
@@ -322,14 +322,14 @@ export const DEFAULT_FILE_TRANSLATE_SETTING = {
     fontFamily: "default",
   },
   markdown: {
-    apiSlug: OPT_TRANS_MICROSOFT,
+    apiSlug: OPT_TRANS_YAHA,
     fromLang: "auto",
     toLang: "zh-CN",
     promptSlug: "",
     textStyle: "style_none",
   },
   epub: {
-    apiSlug: OPT_TRANS_MICROSOFT,
+    apiSlug: OPT_TRANS_YAHA,
     fromLang: "auto",
     toLang: "zh-CN",
     promptSlug: "",
@@ -349,7 +349,7 @@ export const DEFAULT_FILE_TRANSLATE_SETTING = {
 export const DEFAULT_IMAGE_TRANSLATE_SETTING = {
   fromLang: "auto",
   toLang: "zh-CN",
-  apiSlug: OPT_TRANS_MICROSOFT, // 文本翻译服务 API 标识
+  apiSlug: OPT_TRANS_YAHA, // 文本翻译服务 API 标识
   promptSlug: "", // 翻译提示词
   layoutApiSlug: "", // 布局分析服务 API 标识（为空表示关闭）
   recognitionService: {

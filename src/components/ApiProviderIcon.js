@@ -33,6 +33,7 @@ import {
   OPT_TRANS_TENCENT,
   OPT_TRANS_VOLCENGINE,
   OPT_TRANS_XIAOMIMIMO,
+  OPT_TRANS_YAHA,
   OPT_TRANS_YANDEX,
   OPT_TRANS_YANDEXFREE,
   OPT_TRANS_ZAI,
@@ -41,6 +42,7 @@ import { browser, isOptions } from "../libs/browser";
 import { isGm } from "../libs/client";
 
 const API_ICON_FILES = {
+  [OPT_TRANS_YAHA]: "Yaha.svg",
   [OPT_TRANS_BUILTINAI]: "BuiltinAI.svg",
   [OPT_TRANS_GOOGLE]: "Google.svg",
   [OPT_TRANS_GOOGLE_2]: "Google.svg",

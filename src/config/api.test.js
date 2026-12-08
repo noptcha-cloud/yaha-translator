@@ -33,13 +33,14 @@ import {
   OPT_TRANS_OPENROUTER,
   OPT_TRANS_QWENMT,
   OPT_TRANS_XIAOMIMIMO,
+  OPT_TRANS_YAHA,
   OPT_TRANS_YANDEX,
   OPT_TRANS_YANDEXFREE,
   OPT_TRANS_ZAI,
 } from "./api";
 
-test("uses Microsoft as the fallback default API", () => {
-  expect(DEFAULT_API_TYPE).toBe(OPT_TRANS_MICROSOFT);
+test("uses Yaha as the fallback default API", () => {
+  expect(DEFAULT_API_TYPE).toBe(OPT_TRANS_YAHA);
 });
 
 test("includes Microsoft in the built-in API list", () => {
@@ -48,13 +49,14 @@ test("includes Microsoft in the built-in API list", () => {
   ).toBe(true);
 });
 
-test("enables only the four initial translators while retaining every preset", () => {
+test("enables only Yaha and the four initial translators while retaining every preset", () => {
   expect(DEFAULT_API_LIST.map((api) => api.apiType)).toEqual(
     OPT_ALL_TRANS_TYPES
   );
   expect(
     DEFAULT_API_LIST.filter((api) => !api.isDisabled).map((api) => api.apiType)
   ).toEqual([
+    OPT_TRANS_YAHA,
     OPT_TRANS_BUILTINAI,
     OPT_TRANS_GOOGLE,
     OPT_TRANS_GOOGLE_2,

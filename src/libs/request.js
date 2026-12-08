@@ -13,6 +13,7 @@ import { logger } from "./log";
 import { parseResponse } from "./response";
 import { fetchViaPort } from "./requestPort";
 import { startHttpDiagnostic } from "./diagnostics/http";
+import { fetchYaha, isYahaApiUrl } from "./yaha";
 
 /**
  * 将用户配置的请求超时时间统一归一化为毫秒。
@@ -261,6 +262,9 @@ export const fetchPatcher = async (input, init = {}, opts) => {
       statusText,
     });
   }
+
+  // yaha.ai 的 API 由账号连接层代发：自动带上本插件的 key，未登录时引导登录。
+  if (isExt && isYahaApiUrl(input)) return fetchYaha(input, requestInit);
 
   return fetch(input, requestInit);
 };

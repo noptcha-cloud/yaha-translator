@@ -17,7 +17,7 @@ import {
   INPUT_PLACE_CONTEXT,
   INPUT_PLACE_GLOSSARY,
   INPUT_PLACE_SEGMENTS,
-  OPT_TRANS_MICROSOFT,
+  OPT_TRANS_YAHA,
   OPT_ALL_TRANS_TYPES,
 } from "./apiConstants";
 import {
@@ -511,7 +511,7 @@ export function normalizeApiModelListUrls(transApis = []) {
   return hasChanges ? nextApis : transApis;
 }
 
-export const DEFAULT_API_TYPE = OPT_TRANS_MICROSOFT;
+export const DEFAULT_API_TYPE = OPT_TRANS_YAHA;
 export const DEFAULT_API_SETTING = DEFAULT_API_LIST.find(
   (a) => a.apiType === DEFAULT_API_TYPE
 );

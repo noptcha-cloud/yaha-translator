@@ -44,6 +44,7 @@ export const OPT_SUG_ALL = [OPT_SUG_BAIDU, OPT_SUG_YOUDAO];
 export const OPT_SUG_MAP = new Set(OPT_SUG_ALL);
 
 // --- 翻译服务提供商标识常量 ---
+export const OPT_TRANS_YAHA = "Yaha"; // yaha.ai 翻译（本插件默认服务，登录 yaha.ai 后免费使用）
 export const OPT_TRANS_BUILTINAI = "BuiltinAI"; // 浏览器内置 Gemini AI 翻译
 export const OPT_TRANS_SYSTEM_TTS = "SystemTTS";
 export const OPT_TRANS_LOCALAI = "LocalAI";
@@ -85,6 +86,7 @@ export const OPT_TRANS_CUSTOMIZE = "Custom"; // 自定义翻译 API
 
 // 内置支持的翻译引擎
 export const OPT_ALL_TRANS_TYPES = [
+  OPT_TRANS_YAHA,
   OPT_TRANS_BUILTINAI,
   OPT_TRANS_SYSTEM_TTS,
   OPT_TRANS_LOCALAI,
@@ -138,6 +140,7 @@ export const API_SPE_TYPES = {
   builtin: new Set(OPT_ALL_TRANS_TYPES),
   // 机器翻译引擎（传统查表/神经网络翻译，不需要大型语言模型）
   machine: new Set([
+    OPT_TRANS_YAHA,
     OPT_TRANS_MICROSOFT,
     OPT_TRANS_DEEPLFREE,
     OPT_TRANS_BAIDU,
@@ -197,6 +200,7 @@ export const API_SPE_TYPES = {
   ]),
   // 支持段落聚合（批处理合并）翻译的引擎
   batch: new Set([
+    OPT_TRANS_YAHA,
     OPT_TRANS_LOCALAI,
     OPT_TRANS_AZUREAI,
     OPT_TRANS_DEEPSEEK,

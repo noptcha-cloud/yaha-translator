@@ -1,4 +1,5 @@
 import {
+  OPT_TRANS_YAHA,
   OPT_TRANS_BUILTINAI,
   OPT_TRANS_GOOGLE,
   OPT_TRANS_GOOGLE_2,
@@ -42,6 +43,7 @@ import {
 
 // Vendor code aliases stay with compiled adapters; SDK exposes the common dictionary.
 export const OPT_LANGS_TO_SPEC = {
+  [OPT_TRANS_YAHA]: OPT_LANGS_SPEC_DEFAULT,
   [OPT_TRANS_BUILTINAI]: new Map([
     ...OPT_LANGS_SPEC_DEFAULT,
     ["zh-CN", "zh-Hans"],

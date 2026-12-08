@@ -1,4 +1,5 @@
 import {
+  OPT_TRANS_YAHA,
   OPT_TRANS_GOOGLE,
   OPT_TRANS_GOOGLE_2,
   OPT_TRANS_GOOGLE_CLOUD,
@@ -253,7 +254,13 @@ function parseCustomizeResponse(res, { useBatchFetch }) {
   return [[res.text, res.src || res.from]];
 }
 
+// yaha.ai 返回 { translations: [{ text, src }] }，顺序与请求的 texts 一一对应。
+function parseYahaResponse(res) {
+  return res?.translations?.map((item) => [item.text, item.src]);
+}
+
 export const nativeResponseParsers = {
+  [OPT_TRANS_YAHA]: parseYahaResponse,
   [OPT_TRANS_GOOGLE]: parseGoogleResponse,
   [OPT_TRANS_GOOGLE_2]: parseGoogle2Response,
   [OPT_TRANS_GOOGLE_CLOUD]: parseGoogleCloudResponse,

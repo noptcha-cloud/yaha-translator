@@ -101,6 +101,21 @@ export default function About() {
         </div>
         <p>{i18n("settings_about_description")}</p>
         <small>{i18n("settings_about_license")}</small>
+        <small>
+          {String(i18n.language || "").startsWith("zh")
+            ? "本扩展是开源项目 "
+            : "This extension is a fork of the open-source "}
+          <a
+            href={process.env.REACT_APP_UPSTREAM_HOMEPAGE}
+            target="_blank"
+            rel="noreferrer"
+          >
+            KISS Translator
+          </a>
+          {String(i18n.language || "").startsWith("zh")
+            ? " 的分支，由 yaha.ai 维护，默认接入 yaha.ai 翻译服务。"
+            : ", maintained by yaha.ai with the yaha.ai translation service built in."}
+        </small>
         <div className="kt-about-hero__actions">
           <Button
             component="a"

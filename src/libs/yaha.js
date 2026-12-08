@@ -1,0 +1,235 @@
+/**
+ * @file yaha.js
+ * @description yaha.ai 账号连接层（仅浏览器扩展后台使用）。
+ *
+ * 目标是"在 yaha.ai 登录过，插件就能用"：
+ *  1. 后台带着站点的登录 cookie 调用 YAHA_CONNECT_URL，领一把本插件专用的 API key；
+ *     浏览器里没登录站点时，用户也可以在插件弹窗里直接输入邮箱 + 密码登录（loginYaha）；
+ *  2. key 存在 browser.storage.local，之后所有 yaha.ai 的请求由 fetchYaha 自动加上 Authorization；
+ *  3. key 失效（401）时清掉重领一次；领不到说明没登录，打开登录页并抛出可读的错误。
+ */
+
+import { browser } from "./browser";
+import {
+  YAHA_ORIGIN,
+  YAHA_CONNECT_URL,
+  YAHA_SIGNIN_URL,
+  YAHA_QUOTA_URL,
+  YAHA_LOGIN_URL,
+  STOKEY_YAHA,
+} from "../config/yaha";
+
+// 自动打开登录页的最小间隔：翻译一个页面会触发很多请求，不能每个请求都弹一个标签页。
+const LOGIN_PROMPT_INTERVAL = 10 * 60 * 1000;
+
+export class YahaAuthError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "YahaAuthError";
+  }
+}
+
+export const isYahaApiUrl = (url) =>
+  typeof url === "string" && url.startsWith(`${YAHA_ORIGIN}/v1/`);
+
+async function readState() {
+  const stored = await browser.storage.local.get(STOKEY_YAHA);
+  return stored?.[STOKEY_YAHA] || {};
+}
+
+async function writeState(patch) {
+  const next = { ...(await readState()), ...patch };
+  await browser.storage.local.set({ [STOKEY_YAHA]: next });
+  return next;
+}
+
+function randomDeviceId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function openLoginPage() {
+  const { lastPromptAt = 0 } = await readState();
+  if (Date.now() - lastPromptAt < LOGIN_PROMPT_INTERVAL) return;
+  await writeState({ lastPromptAt: Date.now() });
+  await browser.tabs.create({ url: YAHA_LOGIN_URL });
+}
+
+// 并发的翻译请求共用同一次连接，避免同时领出多把 key（服务端会把先领的那把作废）。
+let connecting = null;
+
+/**
+ * 用站点登录会话领取 key。
+ * @param {Object} [options]
+ * @param {boolean} [options.interactive=false] 未登录时是否打开登录页。
+ * @returns {Promise<string>} 可用的 API key。
+ * @throws {YahaAuthError} 未登录。
+ */
+export function connectYaha({ interactive = false } = {}) {
+  if (!connecting) {
+    connecting = (async () => {
+      const state = await readState();
+      const deviceId = state.deviceId || randomDeviceId();
+      const res = await fetch(YAHA_CONNECT_URL, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deviceId }),
+      });
+      if (res.status === 401) {
+        await writeState({ deviceId, key: "", email: "" });
+        throw new YahaAuthError("not signed in");
+      }
+      if (!res.ok) throw new Error(`yaha.ai connect failed: ${res.status}`);
+      const { key, email } = await res.json();
+      await writeState({
+        deviceId,
+        key,
+        email,
+        lastPromptAt: 0,
+        signedOut: false,
+      });
+      return key;
+    })().finally(() => {
+      connecting = null;
+    });
+  }
+  return connecting.catch(async (err) => {
+    if (err instanceof YahaAuthError) {
+      if (interactive) await openLoginPage();
+      throw new YahaAuthError(
+        "请先登录 yaha.ai 后再翻译（Sign in to yaha.ai to translate）"
+      );
+    }
+    throw err;
+  });
+}
+
+/**
+ * 用邮箱 + 密码登录（账号与网站相同）。成功后保存 key，返回账号状态；
+ * 失败时不抛错，返回 { connected: false, error }，方便弹窗直接展示服务端给的提示。
+ * @param {Object} credentials
+ * @param {string} credentials.email
+ * @param {string} credentials.password
+ * @param {boolean} [credentials.useSession] 不用密码，改用浏览器里已登录的 yaha.ai 会话。
+ */
+export async function loginYaha({
+  email = "",
+  password = "",
+  useSession = false,
+} = {}) {
+  if (useSession) {
+    try {
+      await connectYaha();
+    } catch (err) {
+      return {
+        connected: false,
+        error: err instanceof YahaAuthError ? "no_session" : "network",
+      };
+    }
+    return getYahaAccount();
+  }
+  const state = await readState();
+  const deviceId = state.deviceId || randomDeviceId();
+  let res;
+  try {
+    res = await fetch(YAHA_SIGNIN_URL, {
+      method: "POST",
+      credentials: "omit",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email.trim(), password, deviceId }),
+    });
+  } catch {
+    return { connected: false, error: "network" };
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.key) {
+    return {
+      connected: false,
+      error: res.status === 429 ? "rate_limited" : "failed",
+      message: body?.error?.message,
+    };
+  }
+  await writeState({
+    deviceId,
+    key: body.key,
+    email: body.email,
+    lastPromptAt: 0,
+    signedOut: false,
+  });
+  return getYahaAccount();
+}
+
+const withKey = (init, key) => ({
+  ...init,
+  headers: { ...init?.headers, Authorization: `Bearer ${key}` },
+});
+
+/**
+ * 发往 yaha.ai API 的请求：自动带上 key，没有就先领；key 被撤销时重领并重试一次。
+ * @param {string} input 请求 URL。
+ * @param {Object} init Fetch 初始化参数。
+ * @returns {Promise<Response>}
+ */
+export async function fetchYaha(input, init = {}) {
+  let { key, signedOut } = await readState();
+  // 用户主动退出后不再拿站点会话偷偷连回去，等他在弹窗里重新登录。
+  if (!key && signedOut) {
+    throw new YahaAuthError(
+      "请先登录 yaha.ai 后再翻译（Sign in to yaha.ai to translate）"
+    );
+  }
+  if (!key) key = await connectYaha({ interactive: true });
+
+  const res = await fetch(input, withKey(init, key));
+  if (res.status !== 401) return res;
+
+  await writeState({ key: "" });
+  key = await connectYaha({ interactive: true });
+  return fetch(input, withKey(init, key));
+}
+
+/**
+ * 连接状态与当日额度（弹窗、站点页面展示用）。没有 key 时会静默尝试连接一次。
+ * @returns {Promise<{connected: boolean, email?: string, used?: number, limit?: number, resetAt?: number}>}
+ */
+export async function getYahaAccount() {
+  let { key, email, signedOut } = await readState();
+  if (!key && signedOut) return { connected: false };
+  if (!key) {
+    try {
+      key = await connectYaha();
+    } catch {
+      return { connected: false };
+    }
+  }
+  try {
+    const res = await fetchYaha(YAHA_QUOTA_URL, { method: "GET" });
+    if (!res.ok) return { connected: true, email };
+    return { connected: true, ...(await res.json()) };
+  } catch (err) {
+    if (err instanceof YahaAuthError) return { connected: false };
+    return { connected: true, email };
+  }
+}
+
+/**
+ * 退出登录：清掉本地 key，并记下"用户主动退出"——之后不会再用站点会话静默连回去，
+ * 直到用户在弹窗里重新登录。服务端那把 key 留给用户在 yaha.ai 面板里管理。
+ */
+export async function disconnectYaha() {
+  await writeState({ key: "", email: "", signedOut: true });
+  return { connected: false };
+}
+
+/** 用户在 yaha.ai 完成登录后（标签页加载完成）静默补连，登录即生效。 */
+export async function tryConnectYahaOnSiteVisit(url) {
+  if (typeof url !== "string" || !url.startsWith(`${YAHA_ORIGIN}/`)) return;
+  const { key, signedOut } = await readState();
+  if (key || signedOut) return;
+  try {
+    await connectYaha();
+  } catch {
+    // 还没登录：等下一次访问或翻译时再试。
+  }
+}

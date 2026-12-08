@@ -7,7 +7,6 @@ import {
   SettingsRoundedIcon,
 } from "../../components/icons";
 import IconButton from "@mui/material/IconButton";
-import SupportButton from "./SupportButton";
 import Logo from "../../components/Logo";
 import { useI18n } from "../../hooks/I18n";
 import { sendTabMsg } from "../../libs/msg";
@@ -24,7 +23,7 @@ export default function Header({
   children,
 }) {
   const i18n = useI18n();
-  const appName = process.env.REACT_APP_NAME || "KISS Translator";
+  const appName = process.env.REACT_APP_NAME || "Yaha Translator";
 
   const handleHomepage = () => {
     window.open(process.env.REACT_APP_SITEURL, "_blank", "noopener,noreferrer");
@@ -72,7 +71,6 @@ export default function Header({
       {children}
       {onClose && <span className="kt-popup-header__spacer" />}
       <span className="kt-popup-header__actions">
-        <SupportButton />
         <IconButton
           onClick={() => void openFileTranslatePage()}
           aria-label={i18n("file_translate_title", "文件翻译")}

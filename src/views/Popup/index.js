@@ -14,6 +14,7 @@ import Tabs from "@mui/material/Tabs";
 import { sendBgMsg } from "../../libs/msg";
 import { useI18n } from "../../hooks/I18n";
 import Header from "./Header";
+import YahaAccountBar, { YAHA_ACCOUNT_STYLES } from "./YahaAccountBar";
 import {
   MSG_OPEN_OPTIONS,
   MSG_OPEN_SEPARATE_WINDOW,
@@ -45,7 +46,6 @@ import { POPUP_STYLES } from "./styles";
 import { usePopupPage } from "./usePopupPage";
 import usePopupPageHeight from "./usePopupPageHeight";
 import PopupTextPanel from "./PopupTextPanel";
-import { REVIEW_URL, SUPPORT_URL } from "./supportLinks";
 
 /**
  * Fit a newly opened separate window after measuring its rendered content.
@@ -581,6 +581,7 @@ export default function Popup() {
       }}
     >
       <style>{POPUP_STYLES}</style>
+      <style>{YAHA_ACCOUNT_STYLES}</style>
       <div className="kt-popup-chrome" ref={popupChromeRef}>
         <Header
           key={generation}
@@ -610,6 +611,7 @@ export default function Popup() {
             ))}
           </Tabs>
         </Header>
+        <YahaAccountBar />
       </div>
       <div
         id="kt-popup-page-panel"
@@ -648,22 +650,6 @@ export default function Popup() {
             <div className="kt-popup-empty">
               <span>{i18n("popup_page_unavailable")}</span>
               <div className="kt-popup-empty__actions">
-                <Button
-                  variant="text"
-                  onClick={() => {
-                    window.open(REVIEW_URL, "_blank", "noopener,noreferrer");
-                  }}
-                >
-                  {i18n("comment_support")}
-                </Button>
-                <Button
-                  variant="text"
-                  onClick={() => {
-                    window.open(SUPPORT_URL, "_blank", "noopener,noreferrer");
-                  }}
-                >
-                  {i18n("appreciate_support")}
-                </Button>
                 <Button variant="text" onClick={handleOpenSetting}>
                   {i18n("setting")}
                 </Button>

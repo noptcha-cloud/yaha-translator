@@ -2,7 +2,7 @@ import { createHash } from "crypto";
 import {
   DEFAULT_API_LIST,
   DEFAULT_API_SETTING,
-  OPT_TRANS_MICROSOFT,
+  OPT_TRANS_YAHA,
   OPT_TRANS_LOCALAI,
   OPT_TRANS_QWENMT,
   OPT_TRANS_OPENAI,
@@ -48,13 +48,18 @@ const previousModelDefaults = {
 };
 
 test("compiled presets preserve unrelated approved defaults while enabling streaming by default", () => {
-  expect(DEFAULT_API_LIST).toHaveLength(baseline.presetCount);
+  // Yaha 是本分支新增的预设：历史基线只校验上游原有的预设没有被改动。
+  const upstreamPresets = DEFAULT_API_LIST.filter(
+    (api) => api.apiType !== OPT_TRANS_YAHA
+  );
+  expect(DEFAULT_API_LIST).toHaveLength(baseline.presetCount + 1);
+  expect(upstreamPresets).toHaveLength(baseline.presetCount);
   expect(
     createHash("sha256")
       .update(
         JSON.stringify(
           // New terminology defaults are asserted separately from the historical hash.
-          DEFAULT_API_LIST.map(({ terms, termsList, ...api }) => ({
+          upstreamPresets.map(({ terms, termsList, ...api }) => ({
             ...api,
             ...previousModelDefaults[api.apiType],
             ...previousPlacetagDefaults[api.apiType],
@@ -76,7 +81,7 @@ test("compiled presets preserve unrelated approved defaults while enabling strea
     DEFAULT_API_LIST.find((api) => api.apiType === OPT_TRANS_LOCALAI)
       .vlmPromptSlug
   ).toBe("");
-  expect(DEFAULT_API_SETTING.apiType).toBe(OPT_TRANS_MICROSOFT);
+  expect(DEFAULT_API_SETTING.apiType).toBe(OPT_TRANS_YAHA);
   expect(DEFAULT_API_SETTING.httpTimeout).toBe(120);
   expect(DEFAULT_API_LIST.every((api) => api.httpTimeout === 120)).toBe(true);
   for (const api of DEFAULT_API_LIST)
@@ -140,6 +145,9 @@ test("native defaults and new instances start without terminology overrides", ()
 });
 
 test("public SDK dictionary and native language aliases preserve every previous mapping", () => {
+  // 同上：Yaha 的语言映射是新增项，不计入上游基线哈希。
+  const upstreamEntries = (tables) =>
+    Object.entries(tables).filter(([id]) => id !== OPT_TRANS_YAHA);
   const mappings = {
     common: {
       to: OPT_LANGS_TO,
@@ -147,13 +155,16 @@ test("public SDK dictionary and native language aliases preserve every previous 
       names: [...OPT_LANGS_MAP],
     },
     to: Object.fromEntries(
-      Object.entries(OPT_LANGS_TO_SPEC).map(([id, table]) => [id, [...table]])
+      upstreamEntries(OPT_LANGS_TO_SPEC).map(([id, table]) => [id, [...table]])
     ),
     from: Object.fromEntries(
-      Object.entries(OPT_LANGS_FROM_SPEC).map(([id, table]) => [id, [...table]])
+      upstreamEntries(OPT_LANGS_FROM_SPEC).map(([id, table]) => [
+        id,
+        [...table],
+      ])
     ),
     codes: Object.fromEntries(
-      Object.entries(OPT_LANGS_TO_CODE).map(([id, table]) => [id, [...table]])
+      upstreamEntries(OPT_LANGS_TO_CODE).map(([id, table]) => [id, [...table]])
     ),
   };
   expect(

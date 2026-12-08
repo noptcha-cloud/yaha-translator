@@ -4,7 +4,13 @@
  */
 
 // 统一格式化应用名称，将空格替换为 "-"
-export const APP_NAME = process.env.REACT_APP_NAME.trim()
+// 这是注入网页的标签名 / 元素 ID 前缀等内部标识，不是展示名。分支沿用上游的
+// 标识（REACT_APP_ID_NAME），这样上游的站点规则、样式选择器和测试都不用改；
+// 展示名仍然用 REACT_APP_NAME。
+export const APP_NAME = (
+  process.env.REACT_APP_ID_NAME || process.env.REACT_APP_NAME
+)
+  .trim()
   .split(/\s+/)
   .join("-");
 export const APP_LCNAME = APP_NAME.toLowerCase(); // 应用名称小写，用于 ID 命名前缀等
@@ -19,7 +25,12 @@ export const APP_CONSTS = {
 };
 
 // 当前应用的版本，按点号拆分成数组 (例如: "1.0.2" -> ["1", "0", "2"])
-export const APP_VERSION = process.env.REACT_APP_VERSION.split(".");
+// 注意：它只用来拼存储键（设置 / 规则的 _v<大版本> 后缀），代表的是数据结构版本。
+// 分支的展示版本从 1.0.0 重新计数，所以这里沿用上游基线版本（REACT_APP_ID_VERSION），
+// 否则以后展示版本跨大版本时，用户的设置会因为键名变化而"丢失"。
+export const APP_VERSION = (
+  process.env.REACT_APP_ID_VERSION || process.env.REACT_APP_VERSION
+).split(".");
 
 // Preferred content width when opening a new separate window.
 // Saved windows and user resizing remain free to use the full available width.

@@ -1,9 +1,9 @@
 {
   "app_name": {
-    "message": "KISS Traductor"
+    "message": "Yaha Translator"
   },
   "app_description": {
-    "message": "Traductor bilingüe open source para webs, subtítulos de YouTube, PDF/EPUB, capturas e IA local sin conexión."
+    "message": "Bilingual webpage translation, free with a yaha.ai account: pages, selections and subtitles. Based on the open-source KISS Translator."
   },
   "translate_selection": {
     "message": "Traducir \"%s\""
