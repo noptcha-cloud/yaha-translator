@@ -47,8 +47,11 @@ test("keeps the selection FAB inside its themed render root", () => {
   expect(button.style.position).toBe("fixed");
   expect(button.style.left).toBe("20px");
   expect(button.style.top).toBe("30px");
-  expect(button.querySelector("img").src).toMatch(/^data:image/);
-  expect(button.querySelector("img").draggable).toBe(false);
+  const icon = button.querySelector("svg.KT-tranbtn-icon");
+  expect(icon).not.toBeNull();
+  expect(icon.getAttribute("aria-hidden")).toBe("true");
+  expect(icon.style.width).toBe("32px");
+  expect(icon.style.height).toBe("32px");
   expect(button.style.getPropertyValue("--kt-tranbtn-size")).toBe("32px");
 
   const mouseDown = new MouseEvent("mousedown", {
@@ -159,7 +162,7 @@ describe("hover trigger delay", () => {
 
   test("keeps the wait when the pointer moves onto the button's own icon", () => {
     const view = renderTranBtn({ btnEvent: "onMouseOver", hoverDelay: 300 });
-    const icon = view.button.querySelector("img");
+    const icon = view.button.querySelector("svg.KT-tranbtn-icon");
 
     act(() => {
       view.button.dispatchEvent(
@@ -233,6 +236,11 @@ test("scales the logo and applies independent appearance preferences", () => {
   expect(view.button.style.getPropertyValue("--kt-tranbtn-opacity")).toBe(
     "0.25"
   );
-  expect(view.button.querySelector("img").style.width).toBe("64px");
+  expect(view.button.querySelector("svg.KT-tranbtn-icon").style.width).toBe(
+    "64px"
+  );
+  expect(view.button.querySelector("svg.KT-tranbtn-icon").style.height).toBe(
+    "64px"
+  );
   view.cleanup();
 });

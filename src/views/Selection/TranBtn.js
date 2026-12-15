@@ -1,5 +1,4 @@
 import { useEffect, useRef } from "react";
-import Logo from "../../components/Logo";
 import { normalizeTranbtnAppearance } from "../../config/tranbtn";
 
 /**
@@ -112,10 +111,26 @@ export default function TranBtn({
       {...dynamicTriggerProps}
       onClick={handleClick}
     >
-      <Logo
-        size={appearance.btnSize}
-        style={{ pointerEvents: "none", borderRadius: "inherit" }}
-      />
+      {/* 使用内联矢量 Y 字形替代黑底位图 Logo，配合苹果系浅色毛玻璃底座确保在深色和浅色网页上都清晰可见 */}
+      <svg
+        className="KT-tranbtn-icon"
+        viewBox="0 0 128 128"
+        aria-hidden="true"
+        focusable="false"
+        style={{
+          width: `${appearance.btnSize}px`,
+          height: `${appearance.btnSize}px`,
+        }}
+      >
+        <path
+          d="M42 38 L64 70 L86 38 M64 70 V93"
+          stroke="currentColor"
+          strokeWidth="13"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      </svg>
     </button>
   );
 }
