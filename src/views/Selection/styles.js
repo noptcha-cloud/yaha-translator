@@ -58,27 +58,27 @@ export const SELECTION_STYLES = String.raw`
   .KT-tranbtn:focus-visible .KT-tranbtn-label { margin-left: -2px; padding-right: calc(var(--kt-tranbtn-size, 32px) * .34); }
 }
 
-/* 二、文字选中一体化玻璃高亮层：
-   由 selectionGeometry 合并连续文本、标点与嵌套标签生成统一圆角轮廓；
-   采用轻薄玻璃底色 + 适度背景微模糊（保持文字绝对锐利可读）+ 细腻内侧高光与柔和悬空阴影。 */
+/* 二、文字选中一体化无色悬浮玻璃层：
+   去除彩色底色与原生方块蓝底，仅以通透无色玻璃薄层 + 细腻内侧高光 + 真实外侧悬浮阴影托起整段选区，
+   在深色与浅色网页中均保持文字锐利自然、具有轻盈悬空感。 */
 @keyframes kt-selection-highlight-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from { opacity: 0; transform: translate3d(0, 1.5px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 .KT-selection-highlight { position: fixed; inset: 0; z-index: 2147483645; pointer-events: none; animation: kt-selection-highlight-in .2s cubic-bezier(.25, .1, .25, 1) backwards; }
 .KT-selection-highlight__region { position: fixed; pointer-events: none; }
-.KT-selection-highlight__glass { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255, 255, 255, .22) 0%, rgba(0, 122, 255, .07) 42%, rgba(0, 122, 255, .11) 100%); -webkit-backdrop-filter: blur(.6px) saturate(140%) brightness(1.02); backdrop-filter: blur(.6px) saturate(140%) brightness(1.02); }
+.KT-selection-highlight__glass { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255, 255, 255, .32) 0%, rgba(255, 255, 255, .08) 55%, rgba(255, 255, 255, .14) 100%); -webkit-backdrop-filter: blur(.4px) brightness(1.02); backdrop-filter: blur(.4px) brightness(1.02); }
 .KT-selection-highlight__frame { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
-.KT-selection-highlight__shadow { fill: rgba(0, 122, 255, .01); stroke: none; filter: drop-shadow(0 2px 6px rgba(15, 23, 42, .08)); }
-.KT-selection-highlight__inner-glow { fill: none; stroke: rgba(255, 255, 255, .72); stroke-width: 2.2px; }
-.KT-selection-highlight__edge { fill: none; stroke: rgba(0, 122, 255, .18); stroke-width: 1px; }
+.KT-selection-highlight__shadow { fill: #000000; stroke: none; filter: drop-shadow(0 4px 12px rgba(15, 23, 42, .16)) drop-shadow(0 1px 3px rgba(15, 23, 42, .1)); }
+.KT-selection-highlight__inner-glow { fill: none; stroke: rgba(255, 255, 255, .82); stroke-width: 2px; }
+.KT-selection-highlight__edge { fill: none; stroke: rgba(15, 23, 42, .14); stroke-width: 1px; }
 
-/* 深色网页玻璃高亮：低透明浅冷玻璃层 + 柔和内侧白光 + 轻微悬空阴影，确保白字清晰锐利 */
-.KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__glass { background: linear-gradient(180deg, rgba(255, 255, 255, .11) 0%, rgba(120, 184, 255, .12) 48%, rgba(86, 158, 255, .15) 100%); -webkit-backdrop-filter: blur(.6px) saturate(150%) brightness(1.06); backdrop-filter: blur(.6px) saturate(150%) brightness(1.06); }
-.KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__shadow { filter: drop-shadow(0 3px 10px rgba(0, 0, 0, .28)); }
-.KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__inner-glow { stroke: rgba(255, 255, 255, .28); stroke-width: 2px; }
-.KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__edge { stroke: rgba(168, 212, 255, .24); stroke-width: 1px; }
+/* 深色网页无色玻璃层：透明镜面光泽 + 细腻亮边 + 柔和悬浮阴影，无蓝色浑浊底色 */
+.KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__glass { background: linear-gradient(180deg, rgba(255, 255, 255, .09) 0%, rgba(255, 255, 255, .02) 55%, rgba(255, 255, 255, .05) 100%); -webkit-backdrop-filter: blur(.4px) brightness(1.06); backdrop-filter: blur(.4px) brightness(1.06); }
+.KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__shadow { filter: drop-shadow(0 6px 16px rgba(0, 0, 0, .55)) drop-shadow(0 2px 5px rgba(0, 0, 0, .35)); }
+.KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__inner-glow { stroke: rgba(255, 255, 255, .32); stroke-width: 2px; }
+.KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__edge { stroke: rgba(255, 255, 255, .2); stroke-width: 1px; }
 
 @media (forced-colors: active) {
   .KT-selection-highlight { display: none; }

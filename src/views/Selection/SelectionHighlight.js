@@ -1,12 +1,16 @@
-import { useId, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useState } from "react";
 import { detectBackdropSurface } from "./detectBackdropSurface";
 import { buildSelectionRegions } from "./selectionGeometry";
 
+// 仅在玻璃选区高亮可见期间临时透明化浏览器原生直角蓝色 ::selection 底色，
+// 避免原生方块色块与圆角玻璃层双重叠加发闷；卸载时立刻移除，完全不留残留。
+const NATIVE_SELECTION_MASK_CSS =
+  "@media not (forced-colors: active) { ::selection { background: transparent !important; background-color: transparent !important; color: inherit !important; } }";
+
 /**
- * 一体化玻璃选区高亮层：
+ * 一体化无色悬浮玻璃选区层：
  * 将跨文本节点、标点符号、嵌套行内标签与跨行折行的选区先按几何合并为连续圆角轮廓，
- * 再渲染为轻薄半透明的悬浮玻璃层（含适度背景模糊、内侧高光与柔和阴影），
- * 仅在划词按钮可见期间挂载（pointer-events: none），不改动宿主网页 DOM。
+ * 去除厚重选区底色，仅呈现轻薄通透的玻璃高光边缘与真实外侧悬浮阴影，保持正文清晰可读。
  *
  * @param {Object} props
  * @param {Array<{ left: number, top: number, width: number, height: number }>} props.rects
@@ -15,7 +19,7 @@ export default function SelectionHighlight({ rects = [] }) {
   const regions = useMemo(() => buildSelectionRegions(rects), [rects]);
   const firstRegion = regions[0];
   const [surface, setSurface] = useState("light");
-  const clipPrefix = `kt-sel-clip-${useId().replace(/:/g, "")}`;
+  const uidPrefix = `kt-sel-${useId().replace(/:/g, "")}`;
 
   useLayoutEffect(() => {
     if (!firstRegion) return;
@@ -27,6 +31,17 @@ export default function SelectionHighlight({ rects = [] }) {
     );
   }, [firstRegion]);
 
+  useEffect(() => {
+    if (!regions.length || typeof document === "undefined") return undefined;
+    const styleEl = document.createElement("style");
+    styleEl.setAttribute("data-kt-selection-mask", "true");
+    styleEl.textContent = NATIVE_SELECTION_MASK_CSS;
+    (document.head || document.documentElement)?.appendChild(styleEl);
+    return () => {
+      styleEl.remove();
+    };
+  }, [regions.length]);
+
   if (!regions.length) return null;
 
   return (
@@ -36,7 +51,8 @@ export default function SelectionHighlight({ rects = [] }) {
       aria-hidden="true"
     >
       {regions.map((region, index) => {
-        const clipId = `${clipPrefix}-${index}`;
+        const clipId = `${uidPrefix}-clip-${index}`;
+        const outerMaskId = `${uidPrefix}-outer-${index}`;
         return (
           <div
             key={`${Math.round(region.left)}-${Math.round(region.top)}-${index}`}
@@ -48,7 +64,7 @@ export default function SelectionHighlight({ rects = [] }) {
               height: `${region.height}px`,
             }}
           >
-            {/* 玻璃主体层：按统一连续圆角轮廓裁切，应用轻度模糊与低透明玻璃质感 */}
+            {/* 无色轻薄玻璃主体层：保持正文清晰无发闷蓝底 */}
             <div
               className="KT-selection-highlight__glass"
               style={{
@@ -56,7 +72,7 @@ export default function SelectionHighlight({ rects = [] }) {
                 WebkitClipPath: `path("${region.path}")`,
               }}
             />
-            {/* 柔和阴影与细腻内侧玻璃高光层：使用 SVG clipPath 保证高光严格贴合外轮廓内侧 */}
+            {/* 真实外侧悬浮阴影（经反向 mask 仅保留轮廓外部柔影）+ 内侧玻璃高光描边 */}
             <svg
               className="KT-selection-highlight__frame"
               viewBox={`0 0 ${region.width} ${region.height}`}
@@ -68,8 +84,30 @@ export default function SelectionHighlight({ rects = [] }) {
                 <clipPath id={clipId}>
                   <path d={region.path} />
                 </clipPath>
+                <mask
+                  id={outerMaskId}
+                  maskUnits="userSpaceOnUse"
+                  x={-28}
+                  y={-28}
+                  width={region.width + 56}
+                  height={region.height + 56}
+                >
+                  <rect
+                    x={-28}
+                    y={-28}
+                    width={region.width + 56}
+                    height={region.height + 56}
+                    fill="#ffffff"
+                  />
+                  <path d={region.path} fill="#000000" />
+                </mask>
               </defs>
-              <path className="KT-selection-highlight__shadow" d={region.path} />
+              <g mask={`url(#${outerMaskId})`}>
+                <path
+                  className="KT-selection-highlight__shadow"
+                  d={region.path}
+                />
+              </g>
               <g clipPath={`url(#${clipId})`}>
                 <path
                   className="KT-selection-highlight__inner-glow"

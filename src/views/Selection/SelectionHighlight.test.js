@@ -66,7 +66,9 @@ describe("SelectionHighlight", () => {
     expect(regions).toHaveLength(1);
     expect(glass).not.toBeNull();
     expect(edge.getAttribute("d")).toMatch(/^M .+ Q .+ Z$/);
+    expect(document.querySelector("style[data-kt-selection-mask]")).not.toBeNull();
 
     view.cleanup();
+    expect(document.querySelector("style[data-kt-selection-mask]")).toBeNull();
   });
 });
