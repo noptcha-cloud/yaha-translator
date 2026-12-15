@@ -97,13 +97,13 @@ describe("selection Material 3 shapes", () => {
     )?.[1];
 
     expect(baseRule).toContain(
-      "border-radius: calc(var(--kt-tranbtn-size, 32px) * .28)"
+      "border-radius: calc(var(--kt-tranbtn-size, 32px) * .31)"
     );
-    expect(baseRule).toContain("width: var(--kt-tranbtn-size, 32px)");
+    expect(baseRule).toContain("min-width: var(--kt-tranbtn-size, 32px)");
     expect(baseRule).toContain("height: var(--kt-tranbtn-size, 32px)");
     expect(baseRule).toContain("border: 0");
     expect(baseRule).toContain("color: #007aff");
-    expect(baseRule).toContain("backdrop-filter: saturate(180%) blur(14px)");
+    expect(baseRule).toContain("backdrop-filter: blur(18px) saturate(185%)");
     expect(baseRule).toContain("linear-gradient(");
     expect(baseRule).toContain("box-shadow:");
     expect(baseRule).not.toContain("animation:");
@@ -111,8 +111,12 @@ describe("selection Material 3 shapes", () => {
     expect(SELECTION_STYLES).toMatch(
       /@media\s*\(hover:\s*hover\)\s*\{\s*\.KT-tranbtn:hover/
     );
+    expect(SELECTION_STYLES).toContain('.KT-tranbtn[data-surface="dark"]');
+    expect(SELECTION_STYLES).toContain('.KT-tranbtn[data-expand-dir="left"]');
+    expect(SELECTION_STYLES).toContain(".KT-tranbtn-surface::before");
+    expect(SELECTION_STYLES).toContain(".KT-tranbtn-label-wrap");
     expect(hoverRule).not.toContain("border-radius");
-    expect(activeRule).toContain("transform: scale(.94)");
+    expect(activeRule).toContain("scale(.95)");
     expect(baseRule).toContain("opacity: var(--kt-tranbtn-opacity, 1)");
     expect(hoverRule).toContain("opacity: 1");
     expect(SELECTION_STYLES).toMatch(/\.KT-tranbtn:focus\s*\{[^}]*opacity: 1/);

@@ -47,11 +47,18 @@ test("keeps the selection FAB inside its themed render root", () => {
   expect(button.style.position).toBe("fixed");
   expect(button.style.left).toBe("20px");
   expect(button.style.top).toBe("30px");
+  const surface = button.querySelector(".KT-tranbtn-surface");
   const icon = button.querySelector("svg.KT-tranbtn-icon");
+  const label = button.querySelector(".KT-tranbtn-label");
+  expect(surface).not.toBeNull();
   expect(icon).not.toBeNull();
   expect(icon.getAttribute("aria-hidden")).toBe("true");
   expect(icon.style.width).toBe("32px");
   expect(icon.style.height).toBe("32px");
+  expect(label).not.toBeNull();
+  expect(label.textContent).toBe("Translate highlighted text");
+  expect(button.getAttribute("data-surface")).toBe("light");
+  expect(button.getAttribute("data-expand-dir")).toBe("right");
   expect(button.style.getPropertyValue("--kt-tranbtn-size")).toBe("32px");
 
   const mouseDown = new MouseEvent("mousedown", {
@@ -242,5 +249,43 @@ test("scales the logo and applies independent appearance preferences", () => {
   expect(view.button.querySelector("svg.KT-tranbtn-icon").style.height).toBe(
     "64px"
   );
+  view.cleanup();
+});
+
+test("expands leftward near the right viewport edge and adapts to dark backdrops", () => {
+  const originalWidth = window.innerWidth;
+  const originalElementsFromPoint = document.elementsFromPoint;
+  const darkHost = document.createElement("div");
+  darkHost.style.backgroundColor = "rgb(18, 19, 22)";
+  document.body.appendChild(darkHost);
+
+  Object.defineProperty(window, "innerWidth", {
+    configurable: true,
+    writable: true,
+    value: 320,
+  });
+  document.elementsFromPoint = () => [darkHost];
+
+  const view = renderTranBtn({ position: { x: 260, y: 120 } });
+  try {
+    expect(view.button.getAttribute("data-expand-dir")).toBe("left");
+    expect(view.button.getAttribute("data-surface")).toBe("dark");
+  } finally {
+    view.cleanup();
+    darkHost.remove();
+    document.elementsFromPoint = originalElementsFromPoint;
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      writable: true,
+      value: originalWidth,
+    });
+  }
+});
+
+test("omits expandable label and preserves custom classes in preview mode", () => {
+  const view = renderTranBtn({ preview: true, className: "custom-preview" });
+  expect(view.button.getAttribute("data-preview")).toBe("true");
+  expect(view.button.classList.contains("custom-preview")).toBe(true);
+  expect(view.button.querySelector(".KT-tranbtn-label")).toBeNull();
   view.cleanup();
 });
