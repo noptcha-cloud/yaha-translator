@@ -6,6 +6,7 @@ import { loadPopupData } from "./loadData";
 import { usePopupPage } from "./usePopupPage";
 import { loadDisabledPopupData } from "./disabledPage";
 import { isCurrentPopupDocument } from "../../libs/popupDocument";
+import { canRecoverPopupPage, recoverPopupPage } from "./pageAccess";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -49,6 +50,11 @@ jest.mock("./loadData", () => ({ loadPopupData: jest.fn() }));
 jest.mock("./disabledPage", () => ({ loadDisabledPopupData: jest.fn() }));
 jest.mock("../../libs/popupDocument", () => ({
   isCurrentPopupDocument: jest.fn(),
+}));
+// 默认关闭按需注入，保持原有用例的行为；恢复流程在单独的用例组里打开。
+jest.mock("./pageAccess", () => ({
+  canRecoverPopupPage: jest.fn(() => false),
+  recoverPopupPage: jest.fn(),
 }));
 
 const tab = (id = 17, changes = {}) => ({
@@ -837,5 +843,90 @@ describe("usePopupPage tab lifecycle", () => {
     pending.resolve(data("de"));
     await flushEffects();
     expect(reopened.page.data.rule.toLang).toBe("fr");
+  });
+});
+
+describe("usePopupPage page access recovery", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    getCurTab.mockReset().mockResolvedValue(tab());
+    loadPopupData.mockReset().mockResolvedValue(undefined);
+    loadDisabledPopupData.mockReset().mockResolvedValue(undefined);
+    browser.tabs.get.mockReset();
+    isCurrentPopupDocument.mockReset().mockResolvedValue(true);
+    canRecoverPopupPage.mockReset().mockReturnValue(true);
+    recoverPopupPage.mockReset();
+    for (const name of ["onUpdated", "onRemoved", "onActivated"]) {
+      browser.tabs[name].clear();
+    }
+  });
+
+  afterEach(() => {
+    mountedPages.splice(0).forEach((view) => view.unmount());
+  });
+
+  test("connects to a tab opened before the extension was installed", async () => {
+    recoverPopupPage.mockImplementation(async (_tab, { loadData }) => {
+      loadPopupData.mockResolvedValue(data("fr"));
+      return { data: await loadData() };
+    });
+    const view = renderPage();
+    await flushEffects();
+    await flushEffects();
+    expect(recoverPopupPage).toHaveBeenCalledWith(
+      tab(),
+      expect.objectContaining({ loadData: expect.any(Function) })
+    );
+    expect(view.page.data).toEqual(data("fr"));
+    expect(view.page.unavailableReason).toBeNull();
+    expect(view.page.isLoading).toBe(false);
+  });
+
+  test("exposes why the page stays unavailable", async () => {
+    recoverPopupPage.mockResolvedValue({ reason: "permission" });
+    const view = renderPage();
+    await flushEffects();
+    await flushEffects();
+    expect(view.page.data).toBeNull();
+    expect(view.page.isLoading).toBe(false);
+    expect(view.page.unavailableReason).toBe("permission");
+  });
+
+  test("does not inject while a disabled site is shown", async () => {
+    loadDisabledPopupData.mockResolvedValue({
+      ...data(),
+      isDisabledPage: true,
+    });
+    const view = renderPage();
+    await flushEffects();
+    expect(recoverPopupPage).not.toHaveBeenCalled();
+    expect(view.page.data.isDisabledPage).toBe(true);
+  });
+
+  test("waits for a loading tab instead of injecting into it", async () => {
+    getCurTab.mockResolvedValue(tab(17, { status: "loading" }));
+    const view = renderPage();
+    await flushEffects();
+    expect(recoverPopupPage).not.toHaveBeenCalled();
+    expect(view.page.isLoading).toBe(true);
+  });
+
+  test("retries with a fresh tab snapshot after access is granted", async () => {
+    getCurTab.mockResolvedValue(tab(17, { url: undefined }));
+    recoverPopupPage.mockResolvedValueOnce({ reason: "permission" });
+    const view = renderPage();
+    await flushEffects();
+    await flushEffects();
+    expect(view.page.unavailableReason).toBe("permission");
+
+    browser.tabs.get.mockResolvedValue(tab());
+    loadPopupData.mockResolvedValue(data("de"));
+    act(() => view.page.retry());
+    await flushEffects();
+    await flushEffects();
+    expect(browser.tabs.get).toHaveBeenCalledWith(17);
+    expect(view.page.tab.url).toBe(tab().url);
+    expect(view.page.data).toEqual(data("de"));
+    expect(view.page.unavailableReason).toBeNull();
   });
 });

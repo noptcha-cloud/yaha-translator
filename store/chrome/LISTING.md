@@ -1,8 +1,8 @@
-# Chrome 应用商店上架资料（Yaha 翻译 1.0.0）
+# Chrome 应用商店上架资料（Yaha 翻译 1.0.1）
 
 Chrome 开发者后台不允许任何扩展程序操作页面，这些内容需要手动粘贴。
 
-- 上传的包：`build/store/yaha-translator-1.0.0-chrome-webstore.zip`（manifest 在 zip 根部；`pnpm build:chrome` 后由 `build/chrome` 打出，不入库）
+- 上传的包：`build/store/yaha-translator-1.0.1-chrome-webstore.zip`（manifest 在 zip 根部；`pnpm build:chrome` 后由 `build/chrome` 打出，不入库）
 - 图片都在本目录：`icon-128.png`、`1-bilingual-page.png`、`2-sign-in.png`、`3-settings.png`（1280×800）、`promo-small-440x280.png`
 
 发布者名称统一用 `yaha.ai`（三个商店一致）。欧洲经济区声明（交易者 / 非交易者）与发布者认证：以开发者后台「设置」里的实际选择为准（2026-12-08 站长改用公司资质认证）。

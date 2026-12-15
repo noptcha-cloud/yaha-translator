@@ -2,9 +2,14 @@
 
 | 商店 | 上传的包（`build/store/`，不入库） | 资料 |
 | --- | --- | --- |
-| Chrome 应用商店 | `yaha-translator-1.0.0-chrome-webstore.zip` | [chrome/LISTING.md](chrome/LISTING.md) |
-| Edge 加载项 | `yaha-translator-1.0.0-edge-addons.zip` | 文字、截图沿用 Chrome 的 |
-| Firefox 附加组件 | `yaha-translator-1.0.0-firefox-amo.zip` + 源码包 `yaha-translator-1.0.0-source.zip` | 文字、截图沿用 Chrome 的；另见下文 |
+| Chrome 应用商店 | `yaha-translator-1.0.1-chrome-webstore.zip` | [chrome/LISTING.md](chrome/LISTING.md) |
+| Edge 加载项 | `yaha-translator-1.0.1-edge-addons.zip` | 文字、截图沿用 Chrome 的 |
+| Firefox 附加组件 | `yaha-translator-1.0.1-firefox-amo.zip` + 源码包 `yaha-translator-1.0.1-source.zip` | 文字、截图沿用 Chrome 的；另见下文 |
+
+## 版本记录
+
+- **1.0.1**（2026-12-15）：修复在普通网页上打开弹窗也提示「当前页面暂时无法使用网页翻译」。插件装好或更新前就打开的标签页，弹窗会自动补上翻译功能；插件更新后留有旧版界面的页面提示「刷新页面」；网站访问权限被设成「点击时」时提供「授权此网站」按钮。没有新增权限。
+- **1.0.0**：首次上架。
 
 三个包的 manifest 都在 zip 根部（官网下载用的 chrome / edge 包带顶层目录，不能直接传商店）。
 
