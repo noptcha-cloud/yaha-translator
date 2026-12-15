@@ -68,14 +68,14 @@ export const SELECTION_STYLES = String.raw`
 
 .KT-selection-highlight { position: fixed; inset: 0; z-index: 2147483645; pointer-events: none; animation: kt-selection-highlight-in .2s cubic-bezier(.25, .1, .25, 1) backwards; }
 .KT-selection-highlight__region { position: fixed; pointer-events: none; }
-.KT-selection-highlight__glass { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255, 255, 255, .32) 0%, rgba(255, 255, 255, .08) 55%, rgba(255, 255, 255, .14) 100%); -webkit-backdrop-filter: blur(.4px) brightness(1.02); backdrop-filter: blur(.4px) brightness(1.02); }
+.KT-selection-highlight__glass { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255, 255, 255, .26) 0%, rgba(255, 255, 255, 0) 58%, rgba(255, 255, 255, .08) 100%); }
 .KT-selection-highlight__frame { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 .KT-selection-highlight__shadow { fill: #000000; stroke: none; filter: drop-shadow(0 4px 12px rgba(15, 23, 42, .16)) drop-shadow(0 1px 3px rgba(15, 23, 42, .1)); }
 .KT-selection-highlight__inner-glow { fill: none; stroke: rgba(255, 255, 255, .82); stroke-width: 2px; }
 .KT-selection-highlight__edge { fill: none; stroke: rgba(15, 23, 42, .14); stroke-width: 1px; }
 
-/* 深色网页无色玻璃层：透明镜面光泽 + 细腻亮边 + 柔和悬浮阴影，无蓝色浑浊底色 */
-.KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__glass { background: linear-gradient(180deg, rgba(255, 255, 255, .09) 0%, rgba(255, 255, 255, .02) 55%, rgba(255, 255, 255, .05) 100%); -webkit-backdrop-filter: blur(.4px) brightness(1.06); backdrop-filter: blur(.4px) brightness(1.06); }
+/* 深色网页无色玻璃层：严禁在正文上方使用 blur 模糊，改为提亮增对比 + 镜面高光 + 外侧悬浮影，让选中文字比周围更清晰锐利 */
+.KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__glass { background: linear-gradient(180deg, rgba(255, 255, 255, .06) 0%, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, .03) 100%); -webkit-backdrop-filter: brightness(1.12) contrast(1.06); backdrop-filter: brightness(1.12) contrast(1.06); }
 .KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__shadow { filter: drop-shadow(0 6px 16px rgba(0, 0, 0, .55)) drop-shadow(0 2px 5px rgba(0, 0, 0, .35)); }
 .KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__inner-glow { stroke: rgba(255, 255, 255, .32); stroke-width: 2px; }
 .KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__edge { stroke: rgba(255, 255, 255, .2); stroke-width: 1px; }

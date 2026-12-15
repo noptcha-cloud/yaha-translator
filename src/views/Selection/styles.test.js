@@ -117,6 +117,9 @@ describe("selection Material 3 shapes", () => {
     expect(SELECTION_STYLES).toContain(".KT-tranbtn-label-wrap");
     expect(SELECTION_STYLES).toContain(".KT-selection-highlight__glass");
     expect(SELECTION_STYLES).toContain(".KT-selection-highlight__inner-glow");
+    expect(
+      SELECTION_STYLES.match(/\.KT-selection-highlight__glass\s*\{([^}]*)\}/)?.[1]
+    ).not.toContain("blur(");
     expect(SELECTION_STYLES).not.toContain("kt-selection-rainbow-flow");
     expect(SELECTION_STYLES).not.toContain("kt-selection-shimmer");
     expect(hoverRule).not.toContain("border-radius");
