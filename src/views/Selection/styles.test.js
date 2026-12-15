@@ -115,6 +115,8 @@ describe("selection Material 3 shapes", () => {
     expect(SELECTION_STYLES).toContain('.KT-tranbtn[data-expand-dir="left"]');
     expect(SELECTION_STYLES).toContain(".KT-tranbtn-surface::before");
     expect(SELECTION_STYLES).toContain(".KT-tranbtn-label-wrap");
+    expect(SELECTION_STYLES).toContain(".KT-selection-highlight__rect::after");
+    expect(SELECTION_STYLES).toContain("kt-selection-shimmer");
     expect(hoverRule).not.toContain("border-radius");
     expect(activeRule).toContain("scale(.95)");
     expect(baseRule).toContain("opacity: var(--kt-tranbtn-opacity, 1)");

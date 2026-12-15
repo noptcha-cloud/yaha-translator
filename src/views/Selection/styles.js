@@ -66,13 +66,37 @@ export const SELECTION_STYLES = String.raw`
   .KT-tranbtn:focus-visible .KT-tranbtn-label { margin-left: -2px; padding-right: calc(var(--kt-tranbtn-size, 32px) * .34); }
 }
 
+/* 选区高亮流光覆盖层（Apple Intelligence 风格）：
+   不修改宿主 DOM 与原生文字清晰度，采用轻盈通透的玻璃蓝光晕 + 舒缓斜向流光扫掠；
+   深色网页使用 screen 混合叠加柔光而不遮暗白字，浅色网页使用低透明冷蓝薄纱保持黑字锐利。 */
+@keyframes kt-selection-highlight-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes kt-selection-shimmer {
+  0% { transform: translate3d(-135%, 0, 0) skewX(-18deg); opacity: 0; }
+  12% { opacity: 1; }
+  52% { transform: translate3d(155%, 0, 0) skewX(-18deg); opacity: 1; }
+  62%, 100% { transform: translate3d(155%, 0, 0) skewX(-18deg); opacity: 0; }
+}
+
+.KT-selection-highlight { position: fixed; inset: 0; z-index: 2147483645; pointer-events: none; animation: kt-selection-highlight-in .2s ease backwards; }
+.KT-selection-highlight__rect { position: fixed; overflow: hidden; border-radius: 5px; pointer-events: none; background: linear-gradient(105deg, rgba(10, 132, 255, .13) 0%, rgba(56, 189, 248, .12) 50%, rgba(99, 102, 241, .11) 100%); box-shadow: inset 0 0 0 .5px rgba(0, 122, 255, .28), 0 0 12px rgba(0, 122, 255, .14); }
+.KT-selection-highlight__rect::after { content: ""; position: absolute; inset: -2px 0; width: 62%; background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(125, 211, 252, .34) 36%, rgba(255, 255, 255, .64) 52%, rgba(96, 165, 250, .3) 68%, rgba(255, 255, 255, 0) 100%); animation: kt-selection-shimmer 2.8s cubic-bezier(.4, 0, .2, 1) infinite; will-change: transform; }
+
+.KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__rect { mix-blend-mode: screen; background: linear-gradient(105deg, rgba(56, 152, 255, .22) 0%, rgba(96, 196, 255, .2) 50%, rgba(129, 140, 248, .18) 100%); box-shadow: inset 0 0 0 .5px rgba(147, 197, 253, .42), 0 0 16px rgba(56, 152, 255, .24); }
+.KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__rect::after { background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(125, 211, 252, .42) 34%, rgba(255, 255, 255, .72) 50%, rgba(147, 197, 253, .38) 68%, rgba(255, 255, 255, 0) 100%); }
+
 @media (forced-colors: active) {
+  .KT-selection-highlight { display: none; }
   .KT-tranbtn, .KT-tranbtn[data-surface="dark"] { border: 1px solid ButtonText; background: ButtonFace; box-shadow: none; color: ButtonText; }
   .KT-tranbtn-surface { display: none; }
   .KT-tranbtn-glyph { stroke: ButtonText; }
   .KT-tranbtn-label { color: ButtonText; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .KT-selection-highlight { animation: none; }
+  .KT-selection-highlight__rect::after { display: none; animation: none; }
   .KT-tranbtn, .KT-tranbtn:not([data-preview="true"]) { animation: none; transition: none; }
   .KT-tranbtn:hover, .KT-tranbtn:active { transform: none; }
   .KT-tranbtn[data-expand-dir="left"]:hover, .KT-tranbtn[data-expand-dir="left"]:active { transform: translate3d(calc(-100% + var(--kt-tranbtn-size, 32px)), 0, 0); }

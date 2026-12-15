@@ -28,6 +28,8 @@ import { normalizeTranbtnAppearance } from "../config/tranbtn";
 
 const TRANBTN_MOUSE_GAP = isMobile ? 16 : 12;
 const MAX_SOURCE_SENTENCE_LENGTH = 1000;
+// 限制流光高亮覆盖层的最大行片段数量，避免整页大段选中时创建过多覆盖节点。
+const MAX_HIGHLIGHT_RECTS = 24;
 
 function getPointerPosition(e) {
   const touch = e?.changedTouches?.[0] || e?.touches?.[0];
@@ -167,6 +169,36 @@ function isUsableRect(rect) {
   );
 }
 
+function normalizeHighlightRects(rects) {
+  if (!rects || !rects.length) return [];
+  const viewport = getVisibleViewportBounds();
+  const normalized = [];
+  for (
+    let i = 0;
+    i < rects.length && normalized.length < MAX_HIGHLIGHT_RECTS;
+    i += 1
+  ) {
+    const r = rects[i];
+    if (!r || !(r.width > 0) || !(r.height > 0)) continue;
+    // 跳过完全位于当前可视区域之外的行片段
+    if (
+      r.right < viewport.left ||
+      r.left > viewport.right ||
+      r.bottom < viewport.top ||
+      r.top > viewport.bottom
+    ) {
+      continue;
+    }
+    normalized.push({
+      left: r.left,
+      top: r.top,
+      width: r.width,
+      height: r.height,
+    });
+  }
+  return normalized;
+}
+
 function getSelectionRects(selection) {
   try {
     if (!selection || selection.rangeCount === 0) return null;
@@ -176,6 +208,7 @@ function getSelectionRects(selection) {
     return {
       rect,
       lastRect: rects.length > 0 ? rects[rects.length - 1] : rect,
+      clientRects: normalizeHighlightRects(rects),
     };
   } catch {
     return null;
@@ -395,6 +428,7 @@ export default function useSelectionController({
   const [textContext, setTextContext] = useState("");
   const [selectionSource, setSelectionSource] = useState(null);
   const [position, setPosition] = useState({ x: 0, y: 0 });
+  const [highlightRects, setHighlightRects] = useState([]);
   const selectionRootRef = useRef(document);
   const pendingSelectionRef = useRef(null);
   const selectionRevisionRef = useRef(0);
@@ -472,12 +506,17 @@ export default function useSelectionController({
   useAutoHideTranBtn(showBtn, setShowBtn, getActiveSelection);
 
   useEffect(() => {
-    if (!showBtn) return;
+    if (!showBtn) {
+      setHighlightRects([]);
+      return;
+    }
 
     const keepButtonInViewport = () => {
       setPosition((current) =>
         clampButtonPosition(current.x, current.y, btnSize)
       );
+      const refreshed = getSelectionRects(getActiveSelection());
+      setHighlightRects(refreshed?.clientRects || []);
     };
     const visualViewport = window.visualViewport;
     window.addEventListener("resize", keepButtonInViewport);
@@ -486,7 +525,7 @@ export default function useSelectionController({
       window.removeEventListener("resize", keepButtonInViewport);
       visualViewport?.removeEventListener("resize", keepButtonInViewport);
     };
-  }, [showBtn, btnSize]);
+  }, [showBtn, btnSize, getActiveSelection]);
 
   const commitSelectionSnapshot = useCallback(
     (snapshot) => {
@@ -553,6 +592,8 @@ export default function useSelectionController({
             : null,
         rect,
         lastRect,
+        clientRects:
+          source === "page" ? selectionRects?.clientRects || [] : [],
       };
     },
     []
@@ -663,8 +704,10 @@ export default function useSelectionController({
       if (buttonPosition) {
         setShowBtn(true);
         setPosition(buttonPosition);
+        setHighlightRects(snapshot.clientRects || []);
       } else {
         setShowBtn(false);
+        setHighlightRects([]);
       }
     },
     [
@@ -860,6 +903,7 @@ export default function useSelectionController({
     selectionSource,
     position,
     setPosition,
+    highlightRects,
     handleOpenTranbox,
     handleToggleTranbox,
     btnEvent,

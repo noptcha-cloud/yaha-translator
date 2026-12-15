@@ -1,5 +1,6 @@
 import TranBtn from "./TranBtn";
 import TranBox from "./TranBox";
+import SelectionHighlight from "./SelectionHighlight";
 import useTranBoxState from "../../hooks/useTranBoxState";
 import useSelectionController from "../../hooks/useSelectionController";
 import useTranboxShortcuts from "../../hooks/useTranboxShortcuts";
@@ -57,6 +58,7 @@ export default function Selection({
     textContext,
     selectionSource,
     position,
+    highlightRects = [],
     handleOpenTranbox,
     handleToggleTranbox,
     btnEvent,
@@ -114,6 +116,11 @@ export default function Selection({
             selectionSource={selectionSource}
           />
         }
+
+        {/* Show the luminous shimmer highlight over the active page selection. */}
+        {showBtn && highlightRects.length > 0 && (
+          <SelectionHighlight rects={highlightRects} />
+        )}
 
         {/* Show the floating translation action beside the current selection. */}
         {showBtn && (
