@@ -592,8 +592,7 @@ export default function useSelectionController({
             : null,
         rect,
         lastRect,
-        clientRects:
-          source === "page" ? selectionRects?.clientRects || [] : [],
+        clientRects: source === "page" ? selectionRects?.clientRects || [] : [],
       };
     },
     []
