@@ -57,10 +57,10 @@ describe("SelectionHighlight", () => {
     expect(root.getAttribute("aria-hidden")).toBe("true");
     expect(root.getAttribute("data-surface")).toBe("dark");
     expect(rects).toHaveLength(2);
-    expect(rects[0].style.left).toBe("17px");
-    expect(rects[0].style.top).toBe("38.5px");
-    expect(rects[0].style.width).toBe("186px");
-    expect(rects[0].style.height).toBe("25px");
+    expect(rects[0].style.left).toBe("18.5px");
+    expect(rects[0].style.top).toBe("39.5px");
+    expect(rects[0].style.width).toBe("183px");
+    expect(rects[0].style.height).toBe("23px");
 
     view.cleanup();
   });

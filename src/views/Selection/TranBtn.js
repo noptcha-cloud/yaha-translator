@@ -1,9 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { normalizeTranbtnAppearance } from "../../config/tranbtn";
 import { detectBackdropSurface } from "./detectBackdropSurface";
 
 // 悬停展开功能名称时的右侧安全余量（像素）：空间不足时自动改为向左展开，防止胶囊裁切出视口。
-const EXPAND_RIGHT_GUARD = 112;
+const EXPAND_RIGHT_GUARD = 104;
 
 function resolveExpandDirection(x, btnSize) {
   if (typeof window === "undefined") return "right";
@@ -49,11 +49,9 @@ export default function TranBtn({
       ? "right"
       : resolveExpandDirection(position?.x || 0, appearance.btnSize)
   );
-  // 为内联 SVG 渐变生成实例唯一 ID，避免页面与预览台同时渲染多个按钮时发生 ID 冲突。
-  const gradientId = `kt-tranbtn-grad-${useId().replace(/:/g, "")}`;
   const previewThemeSignal = buttonProps["aria-pressed"];
 
-  // 仅在按钮出现、重定位或预览主题切换时做一次背景亮度采样与展开方向判定，无高频重算。
+  // 仅在按钮出现、重定位或预览主题切换时采样一次背景明暗与展开方向，无高频重算。
   useLayoutEffect(() => {
     const sampleX = (position?.x || 0) + appearance.btnSize / 2;
     const sampleY = (position?.y || 0) + appearance.btnSize / 2;
@@ -78,7 +76,7 @@ export default function TranBtn({
     previewThemeSignal,
   ]);
 
-  // 窗口缩放时同步刷新水平展开方向，确保悬停展开的胶囊始终处于可视区域内。
+  // 窗口缩放时同步刷新水平展开方向，确保悬停展开的胶囊不超出可视区域。
   useEffect(() => {
     if (preview) return undefined;
     const handleResize = () => {
@@ -189,9 +187,8 @@ export default function TranBtn({
       {...dynamicTriggerProps}
       onClick={handleClick}
     >
-      {/* 独立液态玻璃高光与边缘描边层，随按钮尺寸与悬停展开自然拉伸 */}
-      <span className="KT-tranbtn-surface" aria-hidden="true" />
       <span className="KT-tranbtn-content">
+        {/* 克制的单色系统蓝矢量 Y 图标，弱化装饰重量，保持阅读主视觉优先 */}
         <svg
           className="KT-tranbtn-icon"
           viewBox="0 0 128 128"
@@ -202,17 +199,11 @@ export default function TranBtn({
             height: `${appearance.btnSize}px`,
           }}
         >
-          <defs>
-            <linearGradient id={gradientId} x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#0a84ff" />
-              <stop offset="100%" stopColor="#0066e6" />
-            </linearGradient>
-          </defs>
           <path
             className="KT-tranbtn-glyph"
-            d="M42 38 L64 70 L86 38 M64 70 V93"
-            stroke={`url(#${gradientId})`}
-            strokeWidth="13.5"
+            d="M44 40 L64 69 L84 40 M64 69 V91"
+            stroke="currentColor"
+            strokeWidth="11.5"
             strokeLinecap="round"
             strokeLinejoin="round"
             fill="none"

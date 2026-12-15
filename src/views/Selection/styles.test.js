@@ -96,31 +96,27 @@ describe("selection Material 3 shapes", () => {
       /\.KT-tranbtn:active\s*\{([^}]*)\}/
     )?.[1];
 
-    expect(baseRule).toContain(
-      "border-radius: calc(var(--kt-tranbtn-size, 32px) * .31)"
-    );
+    expect(baseRule).toContain("border-radius: 999px");
     expect(baseRule).toContain("min-width: var(--kt-tranbtn-size, 32px)");
     expect(baseRule).toContain("height: var(--kt-tranbtn-size, 32px)");
     expect(baseRule).toContain("border: 0");
-    expect(baseRule).toContain("color: #007aff");
-    expect(baseRule).toContain("backdrop-filter: blur(18px) saturate(185%)");
-    expect(baseRule).toContain("linear-gradient(");
+    expect(baseRule).toContain("color: rgba(0, 122, 255, .88)");
+    expect(baseRule).toContain("backdrop-filter: blur(14px) saturate(145%)");
     expect(baseRule).toContain("box-shadow:");
     expect(baseRule).not.toContain("animation:");
+    expect(baseRule).not.toContain("linear-gradient(");
     expect(baseRule).not.toMatch(/transition:[^;]*border-radius/);
     expect(SELECTION_STYLES).toMatch(
       /@media\s*\(hover:\s*hover\)\s*\{\s*\.KT-tranbtn:hover/
     );
     expect(SELECTION_STYLES).toContain('.KT-tranbtn[data-surface="dark"]');
     expect(SELECTION_STYLES).toContain('.KT-tranbtn[data-expand-dir="left"]');
-    expect(SELECTION_STYLES).toContain(".KT-tranbtn-surface::before");
     expect(SELECTION_STYLES).toContain(".KT-tranbtn-label-wrap");
-    expect(SELECTION_STYLES).toContain(".KT-selection-highlight__rect::before");
-    expect(SELECTION_STYLES).toContain(".KT-selection-highlight__rect::after");
-    expect(SELECTION_STYLES).toContain("kt-selection-rainbow-flow");
-    expect(SELECTION_STYLES).toContain("kt-selection-shimmer");
+    expect(SELECTION_STYLES).toContain(".KT-selection-highlight__rect");
+    expect(SELECTION_STYLES).not.toContain("kt-selection-rainbow-flow");
+    expect(SELECTION_STYLES).not.toContain("kt-selection-shimmer");
     expect(hoverRule).not.toContain("border-radius");
-    expect(activeRule).toContain("scale(.95)");
+    expect(activeRule).toContain("scale(.96)");
     expect(baseRule).toContain("opacity: var(--kt-tranbtn-opacity, 1)");
     expect(hoverRule).toContain("opacity: 1");
     expect(SELECTION_STYLES).toMatch(/\.KT-tranbtn:focus\s*\{[^}]*opacity: 1/);

@@ -2,9 +2,9 @@ import { useLayoutEffect, useState } from "react";
 import { detectBackdropSurface } from "./detectBackdropSurface";
 
 /**
- * 选区高亮流光覆盖层：
+ * 选区自然高亮覆盖层：
  * 仅在划词触发按钮显示期间挂载于扩展自身渲染层（pointer-events: none），
- * 不修改宿主网页 DOM，不干扰复制或原有交互，并按网页真实背景自动切换深浅流光质感。
+ * 使用低饱和、低透明度的干净浅蓝底色，无描边、无光晕、无闪烁动画，避免干扰正文阅读。
  *
  * @param {Object} props
  * @param {Array<{ left: number, top: number, width: number, height: number }>} props.rects
@@ -36,10 +36,10 @@ export default function SelectionHighlight({ rects = [] }) {
           key={`${Math.round(rect.left)}-${Math.round(rect.top)}-${index}`}
           className="KT-selection-highlight__rect"
           style={{
-            left: `${rect.left - 3}px`,
-            top: `${rect.top - 1.5}px`,
-            width: `${rect.width + 6}px`,
-            height: `${rect.height + 3}px`,
+            left: `${rect.left - 1.5}px`,
+            top: `${rect.top - 0.5}px`,
+            width: `${rect.width + 3}px`,
+            height: `${rect.height + 1}px`,
           }}
         />
       ))}

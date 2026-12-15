@@ -47,10 +47,8 @@ test("keeps the selection FAB inside its themed render root", () => {
   expect(button.style.position).toBe("fixed");
   expect(button.style.left).toBe("20px");
   expect(button.style.top).toBe("30px");
-  const surface = button.querySelector(".KT-tranbtn-surface");
   const icon = button.querySelector("svg.KT-tranbtn-icon");
   const label = button.querySelector(".KT-tranbtn-label");
-  expect(surface).not.toBeNull();
   expect(icon).not.toBeNull();
   expect(icon.getAttribute("aria-hidden")).toBe("true");
   expect(icon.style.width).toBe("32px");
