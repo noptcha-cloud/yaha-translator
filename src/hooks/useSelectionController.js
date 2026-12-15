@@ -25,11 +25,12 @@ import {
   getTranBoxOuterHeight,
 } from "../libs/tranboxPosition";
 import { normalizeTranbtnAppearance } from "../config/tranbtn";
+import { mergeSelectionRectsIntoLines } from "../views/Selection/selectionGeometry";
 
 const TRANBTN_MOUSE_GAP = isMobile ? 16 : 12;
 const MAX_SOURCE_SENTENCE_LENGTH = 1000;
-// 限制流光高亮覆盖层的最大行片段数量，避免整页大段选中时创建过多覆盖节点。
-const MAX_HIGHLIGHT_RECTS = 24;
+// 先收集足够多的原始 DOM 行内片段（含标点与嵌套标签），再按视觉行合并，避免跨标点截断。
+const MAX_RAW_HIGHLIGHT_FRAGMENTS = 400;
 
 function getPointerPosition(e) {
   const touch = e?.changedTouches?.[0] || e?.touches?.[0];
@@ -169,17 +170,19 @@ function isUsableRect(rect) {
   );
 }
 
-function normalizeHighlightRects(rects) {
-  if (!rects || !rects.length) return [];
+function normalizeHighlightRects(rects, fallbackRect) {
+  const source =
+    rects && rects.length > 0 ? rects : fallbackRect ? [fallbackRect] : [];
+  if (!source.length) return [];
   const viewport = getVisibleViewportBounds();
-  const normalized = [];
+  const visibleFragments = [];
   for (
     let i = 0;
-    i < rects.length && normalized.length < MAX_HIGHLIGHT_RECTS;
+    i < source.length && visibleFragments.length < MAX_RAW_HIGHLIGHT_FRAGMENTS;
     i += 1
   ) {
-    const r = rects[i];
-    if (!r || !(r.width > 0) || !(r.height > 0)) continue;
+    const r = source[i];
+    if (!r || !(r.width > 0.5) || !(r.height > 0.5)) continue;
     // 跳过完全位于当前可视区域之外的行片段
     if (
       r.right < viewport.left ||
@@ -189,14 +192,16 @@ function normalizeHighlightRects(rects) {
     ) {
       continue;
     }
-    normalized.push({
+    visibleFragments.push({
       left: r.left,
       top: r.top,
+      right: Number.isFinite(r.right) ? r.right : r.left + r.width,
+      bottom: Number.isFinite(r.bottom) ? r.bottom : r.top + r.height,
       width: r.width,
       height: r.height,
     });
   }
-  return normalized;
+  return mergeSelectionRectsIntoLines(visibleFragments);
 }
 
 function getSelectionRects(selection) {
@@ -208,7 +213,7 @@ function getSelectionRects(selection) {
     return {
       rect,
       lastRect: rects.length > 0 ? rects[rects.length - 1] : rect,
-      clientRects: normalizeHighlightRects(rects),
+      clientRects: normalizeHighlightRects(rects, rect),
     };
   } catch {
     return null;

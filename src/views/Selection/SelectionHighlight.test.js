@@ -37,30 +37,35 @@ describe("SelectionHighlight", () => {
     view.cleanup();
   });
 
-  test("renders non-interactive shimmer overlays adapted to dark backdrops", () => {
+  test("merges multi-line and fragmented rects into one unified glass region", () => {
     const darkNode = document.createElement("div");
     darkNode.style.backgroundColor = "rgb(18, 19, 22)";
     document.body.appendChild(darkNode);
     document.elementsFromPoint = () => [darkNode];
 
     const view = renderHighlight([
-      { left: 20, top: 40, width: 180, height: 22 },
-      { left: 20, top: 64, width: 96, height: 22 },
+      { left: 80, top: 40, width: 60, height: 20 },
+      { left: 140, top: 40, width: 12, height: 20 },
+      { left: 152, top: 40, width: 88, height: 20 },
+      { left: 20, top: 66, width: 220, height: 20 },
+      { left: 20, top: 92, width: 120, height: 20 },
     ]);
 
     const root = view.container.querySelector(".KT-selection-highlight");
-    const rects = view.container.querySelectorAll(
-      ".KT-selection-highlight__rect"
+    const regions = view.container.querySelectorAll(
+      ".KT-selection-highlight__region"
     );
+    const glass = view.container.querySelector(
+      ".KT-selection-highlight__glass"
+    );
+    const edge = view.container.querySelector(".KT-selection-highlight__edge");
 
     expect(root).not.toBeNull();
     expect(root.getAttribute("aria-hidden")).toBe("true");
     expect(root.getAttribute("data-surface")).toBe("dark");
-    expect(rects).toHaveLength(2);
-    expect(rects[0].style.left).toBe("18.5px");
-    expect(rects[0].style.top).toBe("39.5px");
-    expect(rects[0].style.width).toBe("183px");
-    expect(rects[0].style.height).toBe("23px");
+    expect(regions).toHaveLength(1);
+    expect(glass).not.toBeNull();
+    expect(edge.getAttribute("d")).toMatch(/^M .+ Q .+ Z$/);
 
     view.cleanup();
   });

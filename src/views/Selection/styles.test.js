@@ -96,23 +96,27 @@ describe("selection Material 3 shapes", () => {
       /\.KT-tranbtn:active\s*\{([^}]*)\}/
     )?.[1];
 
-    expect(baseRule).toContain("border-radius: 999px");
+    expect(baseRule).toContain(
+      "border-radius: calc(var(--kt-tranbtn-size, 32px) * .28)"
+    );
     expect(baseRule).toContain("min-width: var(--kt-tranbtn-size, 32px)");
     expect(baseRule).toContain("height: var(--kt-tranbtn-size, 32px)");
     expect(baseRule).toContain("border: 0");
-    expect(baseRule).toContain("color: rgba(0, 122, 255, .88)");
-    expect(baseRule).toContain("backdrop-filter: blur(14px) saturate(145%)");
+    expect(baseRule).toContain("color: #007aff");
+    expect(baseRule).toContain("backdrop-filter: blur(18px) saturate(180%)");
+    expect(baseRule).toContain("linear-gradient(");
     expect(baseRule).toContain("box-shadow:");
     expect(baseRule).not.toContain("animation:");
-    expect(baseRule).not.toContain("linear-gradient(");
     expect(baseRule).not.toMatch(/transition:[^;]*border-radius/);
     expect(SELECTION_STYLES).toMatch(
       /@media\s*\(hover:\s*hover\)\s*\{\s*\.KT-tranbtn:hover/
     );
     expect(SELECTION_STYLES).toContain('.KT-tranbtn[data-surface="dark"]');
     expect(SELECTION_STYLES).toContain('.KT-tranbtn[data-expand-dir="left"]');
+    expect(SELECTION_STYLES).toContain(".KT-tranbtn-surface::before");
     expect(SELECTION_STYLES).toContain(".KT-tranbtn-label-wrap");
-    expect(SELECTION_STYLES).toContain(".KT-selection-highlight__rect");
+    expect(SELECTION_STYLES).toContain(".KT-selection-highlight__glass");
+    expect(SELECTION_STYLES).toContain(".KT-selection-highlight__inner-glow");
     expect(SELECTION_STYLES).not.toContain("kt-selection-rainbow-flow");
     expect(SELECTION_STYLES).not.toContain("kt-selection-shimmer");
     expect(hoverRule).not.toContain("border-radius");

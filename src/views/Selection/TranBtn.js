@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { normalizeTranbtnAppearance } from "../../config/tranbtn";
 import { detectBackdropSurface } from "./detectBackdropSurface";
 
 // 悬停展开功能名称时的右侧安全余量（像素）：空间不足时自动改为向左展开，防止胶囊裁切出视口。
-const EXPAND_RIGHT_GUARD = 104;
+const EXPAND_RIGHT_GUARD = 108;
 
 function resolveExpandDirection(x, btnSize) {
   if (typeof window === "undefined") return "right";
@@ -49,6 +49,8 @@ export default function TranBtn({
       ? "right"
       : resolveExpandDirection(position?.x || 0, appearance.btnSize)
   );
+  // 为内联 SVG 品牌渐变生成实例唯一 ID，避免页面与预览台同时渲染多个按钮时 ID 冲突。
+  const gradientId = `kt-tranbtn-grad-${useId().replace(/:/g, "")}`;
   const previewThemeSignal = buttonProps["aria-pressed"];
 
   // 仅在按钮出现、重定位或预览主题切换时采样一次背景明暗与展开方向，无高频重算。
@@ -187,8 +189,9 @@ export default function TranBtn({
       {...dynamicTriggerProps}
       onClick={handleClick}
     >
+      {/* Liquid Glass 毛玻璃内侧折光边与顶部柔和高光层 */}
+      <span className="KT-tranbtn-surface" aria-hidden="true" />
       <span className="KT-tranbtn-content">
-        {/* 克制的单色系统蓝矢量 Y 图标，弱化装饰重量，保持阅读主视觉优先 */}
         <svg
           className="KT-tranbtn-icon"
           viewBox="0 0 128 128"
@@ -199,11 +202,17 @@ export default function TranBtn({
             height: `${appearance.btnSize}px`,
           }}
         >
+          <defs>
+            <linearGradient id={gradientId} x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#0a84ff" />
+              <stop offset="100%" stopColor="#0066e6" />
+            </linearGradient>
+          </defs>
           <path
             className="KT-tranbtn-glyph"
-            d="M44 40 L64 69 L84 40 M64 69 V91"
-            stroke="currentColor"
-            strokeWidth="11.5"
+            d="M42 38 L64 70 L86 38 M64 70 V93"
+            stroke={`url(#${gradientId})`}
+            strokeWidth="13"
             strokeLinecap="round"
             strokeLinejoin="round"
             fill="none"
