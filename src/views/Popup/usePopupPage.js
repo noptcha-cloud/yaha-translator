@@ -6,16 +6,23 @@ import { loadPopupData } from "./loadData";
 import { loadDisabledPopupData } from "./disabledPage";
 import { isCurrentPopupDocument } from "../../libs/popupDocument";
 import { normalizeRuleApi } from "../../libs/apiSelection";
+import { PAGE_ACCESS_UNKNOWN } from "../../libs/contentScriptInjection";
+import { canRecoverPopupPage, recoverPopupPage } from "./pageAccess";
+
+const isAvailableData = (data) =>
+  !!(data?.rule && data?.setting && !data.error);
 
 /** Keep page data and edits attached to the tab captured by this popup. */
 export function usePopupPage({ enabled = true, initialData = null } = {}) {
   const generationRef = useRef(0);
   const rediscoverRef = useRef(null);
+  const retryRef = useRef(null);
   const [page, setPage] = useState(() => ({
     generation: 0,
     tab: null,
     data: initialData,
     isLoading: enabled,
+    unavailableReason: null,
   }));
 
   useEffect(() => {
@@ -40,7 +47,13 @@ export function usePopupPage({ enabled = true, initialData = null } = {}) {
       pendingTabRead = false;
       tabEventsDuringRead = false;
       targetTab = tab;
-      setPage({ generation, tab, data: null, isLoading });
+      setPage({
+        generation,
+        tab,
+        data: null,
+        isLoading,
+        unavailableReason: null,
+      });
       return generation;
     };
 
@@ -64,16 +77,40 @@ export function usePopupPage({ enabled = true, initialData = null } = {}) {
     };
 
     const load = async (tab, generation, retryWhileLoading = true) => {
+      const isCurrent = () => active && generation === generationRef.current;
       try {
         let data = await loadPopupData({ tabId: tab.id });
-        if (!active || generation !== generationRef.current) return;
-        if (!data?.rule || !data?.setting || data.error) {
+        if (!isCurrent()) return;
+        if (!isAvailableData(data)) {
           data = await loadDisabledPopupData(tab);
-          if (!active || generation !== generationRef.current) return;
+          if (!isCurrent()) return;
         }
-        const available = data?.rule && data?.setting && !data.error;
+        let available = isAvailableData(data);
         const waiting =
           !available && retryWhileLoading && tab.status === "loading";
+        let unavailableReason = null;
+        if (!available && !waiting) {
+          if (canRecoverPopupPage()) {
+            // 页面里没有能应答的内容脚本（插件装好或更新前就打开的标签页、
+            // 网站权限被收回等）：按需补注入后重试，做不到时记下原因给界面展示。
+            const recovered = await recoverPopupPage(tab, {
+              loadData: async () => {
+                const next = await loadPopupData({ tabId: tab.id });
+                return isAvailableData(next) ? next : undefined;
+              },
+              isActive: isCurrent,
+            });
+            if (!isCurrent()) return;
+            if (recovered.data) {
+              data = recovered.data;
+              available = true;
+            } else {
+              unavailableReason = recovered.reason;
+            }
+          } else {
+            unavailableReason = PAGE_ACCESS_UNKNOWN;
+          }
+        }
         if (available) {
           data = {
             ...data,
@@ -87,6 +124,7 @@ export function usePopupPage({ enabled = true, initialData = null } = {}) {
           tab,
           data: available ? data : null,
           isLoading: waiting,
+          unavailableReason,
         });
         if (waiting) {
           // A committed document can initialize its runtime before its images
@@ -109,7 +147,13 @@ export function usePopupPage({ enabled = true, initialData = null } = {}) {
       } catch (error) {
         logger.child("popup").warn("load popup page", error);
         if (active && generation === generationRef.current) {
-          setPage({ generation, tab, data: null, isLoading: false });
+          setPage({
+            generation,
+            tab,
+            data: null,
+            isLoading: false,
+            unavailableReason: PAGE_ACCESS_UNKNOWN,
+          });
         }
       }
     };
@@ -133,7 +177,13 @@ export function usePopupPage({ enabled = true, initialData = null } = {}) {
         }
         targetTab = tab;
         targetWindowId = tab.windowId;
-        setPage({ generation, tab, data: null, isLoading: true });
+        setPage({
+          generation,
+          tab,
+          data: null,
+          isLoading: true,
+          unavailableReason: null,
+        });
         void load(tab, generation);
       } catch (error) {
         logger.child("popup").info("get popup target tab", error);
@@ -220,6 +270,13 @@ export function usePopupPage({ enabled = true, initialData = null } = {}) {
       void load(tab, invalidate(tab, true), false);
     };
 
+    retryRef.current = () => {
+      if (!active || !targetTab) return;
+      // 授权网站后重新读取标签页：之前没有权限时 tab.url 是空的。
+      const tabId = targetTab.id;
+      void selectTab(() => browser.tabs.get(tabId), targetTab);
+    };
+
     browser?.tabs?.onUpdated?.addListener?.(handleUpdated);
     browser?.tabs?.onRemoved?.addListener?.(handleRemoved);
     browser?.tabs?.onActivated?.addListener?.(handleActivated);
@@ -227,6 +284,7 @@ export function usePopupPage({ enabled = true, initialData = null } = {}) {
     return () => {
       active = false;
       rediscoverRef.current = null;
+      retryRef.current = null;
       window.clearTimeout(retryTimer);
       advanceGeneration();
       browser?.tabs?.onUpdated?.removeListener?.(handleUpdated);
@@ -264,5 +322,10 @@ export function usePopupPage({ enabled = true, initialData = null } = {}) {
     rediscoverRef.current?.(page.generation);
   }, [page.generation]);
 
-  return { ...page, setRule, markUnavailable };
+  // 用户在「页面不可用」提示里授权网站或刷新页面后，重新查找并连接当前页。
+  const retry = useCallback(() => {
+    retryRef.current?.();
+  }, []);
+
+  return { ...page, setRule, markUnavailable, retry };
 }

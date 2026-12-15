@@ -56,6 +56,7 @@ import {
   MSG_IMAGE_TRANSLATE_EXECUTE,
   MSG_IMAGE_TRANSLATE_CANCEL,
   MSG_IMAGE_TRANSLATE_PROGRESS,
+  MSG_TRANS_GETRULE,
 } from "./config";
 import { executeImagePipeline } from "./fileTranslation/pipelineCore";
 import {
@@ -71,7 +72,11 @@ import { tryClearCaches, getHttpCache, putHttpCache } from "./libs/cache";
 import { sendTabMsg, sendTopFrameMsg } from "./libs/msg";
 import { trySyncAllSubRules } from "./libs/subRules";
 import { saveRule } from "./libs/rules";
-import { getCurTabId } from "./libs/msg";
+import { getCurTab, getCurTabId } from "./libs/msg";
+import {
+  ensureContentRuntime,
+  injectIntoGrantedTabs,
+} from "./libs/contentScriptInjection";
 import { injectInlineJsBg, injectInternalCss } from "./libs/injector";
 import { logger } from "./libs/log";
 import { createDiagnosticsBackend } from "./libs/diagnostics/background";
@@ -946,6 +951,52 @@ browser.runtime.onMessage.addListener(async ({ action, args }, sender) => {
   return handler(args, sender);
 });
 
+// 页面里没有任何内容脚本在接收消息时，浏览器给出的错误。
+const isMissingReceiver = (error) =>
+  /receiving end does not exist|could not establish connection/i.test(
+    error?.message || ""
+  );
+
+/**
+ * 把快捷键指令发给当前页。插件装好或更新前就打开的标签页里没有内容脚本，
+ * 这时先补注入、等它开始应答，再把指令发一次，免得按快捷键没有反应。
+ */
+const sendCommandToTab = async (action) => {
+  try {
+    return await sendTabMsg(action);
+  } catch (error) {
+    if (!isMissingReceiver(error)) throw error;
+    const tab = await getCurTab();
+    const result = await ensureContentRuntime(tab);
+    if (result.status !== "injected") throw error;
+    // 新注入的内容脚本要先读设置、匹配规则，之后才开始应答。
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const ready = await sendTopFrameMsg(
+        MSG_TRANS_GETRULE,
+        undefined,
+        tab.id
+      ).catch(() => null);
+      if (ready?.rule) return sendTabMsg(action, undefined, undefined, tab.id);
+    }
+    throw error;
+  }
+};
+
+const runPageCommand = (action) => {
+  sendCommandToTab(action).catch((error) =>
+    logger.child("background").info("page command", action, error)
+  );
+};
+
+/**
+ * 用户在弹窗里授权网站后（权限对话框弹出时弹窗可能已经关掉），
+ * 给已经打开的、匹配这些网站的标签页补注入内容脚本。
+ */
+browser.permissions?.onAdded?.addListener?.(({ origins } = {}) => {
+  void injectIntoGrantedTabs(origins);
+});
+
 /**
  * 监听浏览器系统快捷键事件 (browser.commands)。
  * 用户在 manifest 中声明的快捷键按下时，后台直接将对应的翻译指令广播给前台 content 脚本。
@@ -953,25 +1004,25 @@ browser.runtime.onMessage.addListener(async ({ action, args }, sender) => {
 browser.commands?.onCommand?.addListener?.((command) => {
   switch (command) {
     case CMD_TOGGLE_TRANSLATE:
-      sendTabMsg(MSG_TRANS_TOGGLE);
+      runPageCommand(MSG_TRANS_TOGGLE);
       break;
     case CMD_TOGGLE_TRANSLATE_ONLY:
-      sendTabMsg(MSG_TRANS_TOGGLE_ONLY);
+      runPageCommand(MSG_TRANS_TOGGLE_ONLY);
       break;
     case CMD_OPEN_TRANBOX:
-      sendTabMsg(MSG_OPEN_TRANBOX);
+      runPageCommand(MSG_OPEN_TRANBOX);
       break;
     case CMD_TOGGLE_TRANBOX:
-      sendTabMsg(MSG_TRANSBOX_TOGGLE);
+      runPageCommand(MSG_TRANSBOX_TOGGLE);
       break;
     case CMD_TOGGLE_STYLE:
-      sendTabMsg(MSG_TRANS_TOGGLE_STYLE);
+      runPageCommand(MSG_TRANS_TOGGLE_STYLE);
       break;
     case CMD_OPEN_OPTIONS:
       openOptionsPage();
       break;
     case CMD_IMAGE_SCREENSHOT:
-      sendTabMsg(MSG_IMAGE_SCREENSHOT);
+      runPageCommand(MSG_IMAGE_SCREENSHOT);
       break;
     case CMD_OPEN_SEPARATE_WINDOW:
       if (messageHandlers[MSG_OPEN_SEPARATE_WINDOW]) {

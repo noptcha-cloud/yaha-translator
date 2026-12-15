@@ -8,7 +8,6 @@ import {
   useState,
 } from "react";
 import { AutorenewRoundedIcon } from "../../components/icons";
-import Button from "@mui/material/Button";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import { sendBgMsg } from "../../libs/msg";
@@ -30,6 +29,7 @@ import {
 import { logger } from "../../libs/log";
 import PopupCont from "./PopupCont";
 import BottomActions from "./BottomActions";
+import PageUnavailable from "./PageUnavailable";
 import TranslationPanelSurface from "../../components/TranslationPanel/Surface";
 import TranslationPanelHeader from "../../components/TranslationPanel/Header";
 import TranslationPanelContent from "../../components/TranslationPanel/Content";
@@ -446,11 +446,19 @@ export default function Popup() {
       },
     };
   }, [previewMode]);
-  const { data, tab, generation, isLoading, setRule, markUnavailable } =
-    usePopupPage({
-      enabled: !isSeparate && !previewData,
-      initialData: previewData,
-    });
+  const {
+    data,
+    tab,
+    generation,
+    isLoading,
+    setRule,
+    markUnavailable,
+    unavailableReason,
+    retry: retryPage,
+  } = usePopupPage({
+    enabled: !isSeparate && !previewData,
+    initialData: previewData,
+  });
   const {
     rule,
     setting,
@@ -647,14 +655,13 @@ export default function Popup() {
           </div>
         ) : (
           <>
-            <div className="kt-popup-empty">
-              <span>{i18n("popup_page_unavailable")}</span>
-              <div className="kt-popup-empty__actions">
-                <Button variant="text" onClick={handleOpenSetting}>
-                  {i18n("setting")}
-                </Button>
-              </div>
-            </div>
+            <PageUnavailable
+              key={generation}
+              reason={unavailableReason}
+              tab={tab}
+              onRetry={retryPage}
+              onOpenSetting={handleOpenSetting}
+            />
             <div className="kt-popup-content">
               <BottomActions />
             </div>

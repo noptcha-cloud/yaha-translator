@@ -140,6 +140,44 @@ const labels = {
   popup_disable_site: ["在此网站停用", "Disable on this site", "在此網站停用"],
   popup_cache_cleared: ["已清除", "Cleared", "已清除"],
   popup_cache_failed: ["清除失败", "Clear failed", "清除失敗"],
+  popup_page_restricted: [
+    "浏览器不允许扩展在这个页面上运行（例如浏览器设置页、扩展商店、其他扩展的页面），所以不能翻译本页。你仍可使用文本翻译。",
+    "Browsers don't let extensions run on this page (for example, browser settings, extension stores or other extensions' pages), so it can't be translated. You can still use text translation.",
+    "瀏覽器不允許擴充功能在這個頁面上執行（例如瀏覽器設定頁、擴充功能商店、其他擴充功能的頁面），所以無法翻譯本頁。你仍可使用文字翻譯。",
+  ],
+  popup_page_unsupported: [
+    "当前页面不是普通网页（例如图片或视频文件），不能使用网页翻译。你仍可使用文本翻译。",
+    "This page isn't a regular web page (for example, an image or video file), so page translation isn't available. You can still use text translation.",
+    "目前頁面不是一般網頁（例如圖片或影片檔案），無法使用網頁翻譯。你仍可使用文字翻譯。",
+  ],
+  popup_page_permission: [
+    "插件还没有获得访问此网站的权限，授权后就能翻译本页。",
+    "The extension doesn't have access to this site yet. Allow access to translate this page.",
+    "擴充功能還沒有取得存取此網站的權限，授權後就能翻譯本頁。",
+  ],
+  popup_grant_site: ["授权此网站", "Allow this site", "授權此網站"],
+  popup_grant_all_sites: ["允许访问网站", "Allow site access", "允許存取網站"],
+  popup_grant_denied: [
+    "没有获得授权，网页翻译仍不可用。",
+    "Access wasn't granted, so page translation is still unavailable.",
+    "沒有取得授權，網頁翻譯仍無法使用。",
+  ],
+  popup_page_file_access: [
+    "要翻译本地文件，请在扩展详情页打开「允许访问文件网址」，然后刷新本页。",
+    'To translate local files, turn on "Allow access to file URLs" on the extension\'s details page, then reload this page.',
+    "要翻譯本機檔案，請在擴充功能詳細資料頁開啟「允許存取檔案網址」，然後重新整理本頁。",
+  ],
+  popup_open_extension_details: [
+    "打开扩展详情页",
+    "Open extension details",
+    "開啟擴充功能詳細資料",
+  ],
+  popup_page_reload: [
+    "本页还没有加载网页翻译（常见于插件刚安装或更新之后），刷新页面后即可使用。",
+    "Page translation hasn't loaded on this page yet (this usually happens right after the extension is installed or updated). Reload the page to use it.",
+    "本頁尚未載入網頁翻譯（常見於擴充功能剛安裝或更新之後），重新整理頁面後即可使用。",
+  ],
+  popup_reload_page: ["刷新页面", "Reload page", "重新整理頁面"],
 };
 
 // Provide English fallbacks for languages without popup-specific translations.
