@@ -36,10 +36,10 @@ export default function SelectionHighlight({ rects = [] }) {
           key={`${Math.round(rect.left)}-${Math.round(rect.top)}-${index}`}
           className="KT-selection-highlight__rect"
           style={{
-            left: `${rect.left - 2}px`,
-            top: `${rect.top - 1}px`,
-            width: `${rect.width + 4}px`,
-            height: `${rect.height + 2}px`,
+            left: `${rect.left - 3}px`,
+            top: `${rect.top - 1.5}px`,
+            width: `${rect.width + 6}px`,
+            height: `${rect.height + 3}px`,
           }}
         />
       ))}

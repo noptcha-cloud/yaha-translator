@@ -66,26 +66,34 @@ export const SELECTION_STYLES = String.raw`
   .KT-tranbtn:focus-visible .KT-tranbtn-label { margin-left: -2px; padding-right: calc(var(--kt-tranbtn-size, 32px) * .34); }
 }
 
-/* 选区高亮流光覆盖层（Apple Intelligence 风格）：
-   不修改宿主 DOM 与原生文字清晰度，采用轻盈通透的玻璃蓝光晕 + 舒缓斜向流光扫掠；
-   深色网页使用 screen 混合叠加柔光而不遮暗白字，浅色网页使用低透明冷蓝薄纱保持黑字锐利。 */
+/* 选区圆角彩虹流光覆盖层（Apple Intelligence 虹彩玻璃风格）：
+   不修改宿主 DOM 与原生文字清晰度，采用柔和圆角胶囊 + 流动虹彩折光边 + 舒缓斜向彩虹流光扫掠；
+   深色网页使用 screen 混合叠加柔光不遮暗白字，浅色网页使用低透明虹彩薄纱保持黑字锐利。 */
 @keyframes kt-selection-highlight-in {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+@keyframes kt-selection-rainbow-flow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
 @keyframes kt-selection-shimmer {
-  0% { transform: translate3d(-135%, 0, 0) skewX(-18deg); opacity: 0; }
+  0% { transform: translate3d(-140%, 0, 0) skewX(-18deg); opacity: 0; }
   12% { opacity: 1; }
-  52% { transform: translate3d(155%, 0, 0) skewX(-18deg); opacity: 1; }
-  62%, 100% { transform: translate3d(155%, 0, 0) skewX(-18deg); opacity: 0; }
+  56% { transform: translate3d(165%, 0, 0) skewX(-18deg); opacity: 1; }
+  68%, 100% { transform: translate3d(165%, 0, 0) skewX(-18deg); opacity: 0; }
 }
 
 .KT-selection-highlight { position: fixed; inset: 0; z-index: 2147483645; pointer-events: none; animation: kt-selection-highlight-in .2s ease backwards; }
-.KT-selection-highlight__rect { position: fixed; overflow: hidden; border-radius: 5px; pointer-events: none; background: linear-gradient(105deg, rgba(10, 132, 255, .13) 0%, rgba(56, 189, 248, .12) 50%, rgba(99, 102, 241, .11) 100%); box-shadow: inset 0 0 0 .5px rgba(0, 122, 255, .28), 0 0 12px rgba(0, 122, 255, .14); }
-.KT-selection-highlight__rect::after { content: ""; position: absolute; inset: -2px 0; width: 62%; background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(125, 211, 252, .34) 36%, rgba(255, 255, 255, .64) 52%, rgba(96, 165, 250, .3) 68%, rgba(255, 255, 255, 0) 100%); animation: kt-selection-shimmer 2.8s cubic-bezier(.4, 0, .2, 1) infinite; will-change: transform; }
+.KT-selection-highlight__rect { position: fixed; overflow: hidden; border-radius: 7px; pointer-events: none; background: linear-gradient(110deg, rgba(14, 165, 233, .11) 0%, rgba(139, 92, 246, .1) 36%, rgba(236, 72, 153, .09) 68%, rgba(249, 115, 22, .08) 100%); box-shadow: 0 0 12px rgba(139, 92, 246, .12), 0 0 6px rgba(56, 189, 248, .1); }
+/* 流动圆角虹彩描边：mask-composite 仅保留 1px 细腻虹彩边线，精致不廉价 */
+.KT-selection-highlight__rect::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: linear-gradient(90deg, rgba(56, 189, 248, .65), rgba(99, 102, 241, .62), rgba(192, 132, 252, .65), rgba(244, 114, 182, .62), rgba(251, 146, 60, .58), rgba(56, 189, 248, .65)); background-size: 200% 100%; animation: kt-selection-rainbow-flow 4.5s linear infinite; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; pointer-events: none; }
+/* 柔和彩虹流光扫掠光带 */
+.KT-selection-highlight__rect::after { content: ""; position: absolute; inset: -2px 0; width: 66%; background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(56, 189, 248, .28) 24%, rgba(168, 85, 247, .28) 40%, rgba(255, 255, 255, .64) 52%, rgba(244, 114, 182, .28) 66%, rgba(251, 191, 36, .22) 80%, rgba(255, 255, 255, 0) 100%); animation: kt-selection-shimmer 2.8s cubic-bezier(.4, 0, .2, 1) infinite; will-change: transform; }
 
-.KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__rect { mix-blend-mode: screen; background: linear-gradient(105deg, rgba(56, 152, 255, .22) 0%, rgba(96, 196, 255, .2) 50%, rgba(129, 140, 248, .18) 100%); box-shadow: inset 0 0 0 .5px rgba(147, 197, 253, .42), 0 0 16px rgba(56, 152, 255, .24); }
-.KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__rect::after { background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(125, 211, 252, .42) 34%, rgba(255, 255, 255, .72) 50%, rgba(147, 197, 253, .38) 68%, rgba(255, 255, 255, 0) 100%); }
+.KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__rect { mix-blend-mode: screen; background: linear-gradient(110deg, rgba(56, 189, 248, .2) 0%, rgba(168, 85, 247, .18) 38%, rgba(244, 114, 182, .18) 70%, rgba(251, 146, 60, .15) 100%); box-shadow: 0 0 16px rgba(139, 92, 246, .24), 0 0 8px rgba(56, 189, 248, .2); }
+.KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__rect::before { background: linear-gradient(90deg, rgba(103, 232, 249, .8), rgba(129, 140, 248, .78), rgba(216, 180, 254, .82), rgba(249, 168, 212, .78), rgba(253, 186, 116, .74), rgba(103, 232, 249, .8)); background-size: 200% 100%; }
+.KT-selection-highlight[data-surface="dark"] .KT-selection-highlight__rect::after { background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(103, 232, 249, .38) 24%, rgba(192, 132, 252, .38) 40%, rgba(255, 255, 255, .74) 52%, rgba(244, 114, 182, .36) 66%, rgba(251, 191, 36, .3) 80%, rgba(255, 255, 255, 0) 100%); }
 
 @media (forced-colors: active) {
   .KT-selection-highlight { display: none; }
@@ -96,6 +104,7 @@ export const SELECTION_STYLES = String.raw`
 }
 @media (prefers-reduced-motion: reduce) {
   .KT-selection-highlight { animation: none; }
+  .KT-selection-highlight__rect::before { animation: none; }
   .KT-selection-highlight__rect::after { display: none; animation: none; }
   .KT-tranbtn, .KT-tranbtn:not([data-preview="true"]) { animation: none; transition: none; }
   .KT-tranbtn:hover, .KT-tranbtn:active { transform: none; }
