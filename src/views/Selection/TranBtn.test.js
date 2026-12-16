@@ -283,9 +283,101 @@ test("expands leftward near the right viewport edge and adapts to dark backdrops
 });
 
 test("omits expandable label and preserves custom classes in preview mode", () => {
-  const view = renderTranBtn({ preview: true, className: "custom-preview" });
+  const view = renderTranBtn({
+    preview: true,
+    className: "custom-preview",
+    onCopy: jest.fn(),
+    onSpeak: jest.fn(),
+  });
+  expect(view.button.tagName).toBe("BUTTON");
   expect(view.button.getAttribute("data-preview")).toBe("true");
   expect(view.button.classList.contains("custom-preview")).toBe(true);
   expect(view.button.querySelector(".KT-tranbtn-label")).toBeNull();
+  expect(view.button.querySelector(".KT-tranbtn-action")).toBeNull();
   view.cleanup();
+});
+
+test("renders a non-nested quick-action toolbar for copy and speak without firing translate", async () => {
+  jest.useFakeTimers();
+  const onCopy = jest.fn(() => Promise.resolve(true));
+  const onSpeak = jest.fn();
+  const view = renderTranBtn({
+    onCopy,
+    onSpeak,
+    speaking: false,
+    copyLabel: "复制",
+    copiedLabel: "已复制",
+    speakLabel: "朗读",
+    stopSpeakLabel: "停止朗读",
+  });
+
+  try {
+    expect(view.button.tagName).toBe("DIV");
+    expect(view.button.getAttribute("role")).toBe("toolbar");
+    expect(view.button.querySelector("button button")).toBeNull();
+
+    const translateBtn = view.button.querySelector('[data-action="translate"]');
+    const speakBtn = view.button.querySelector('[data-action="speak"]');
+    const copyBtn = view.button.querySelector('[data-action="copy"]');
+    expect(translateBtn).not.toBeNull();
+    expect(speakBtn).not.toBeNull();
+    expect(copyBtn).not.toBeNull();
+
+    // 点击朗读和复制不得误触发主翻译回调。
+    act(() => {
+      speakBtn.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+      speakBtn.click();
+    });
+    expect(onSpeak).toHaveBeenCalledTimes(1);
+    expect(view.onTrigger).not.toHaveBeenCalled();
+
+    await act(async () => {
+      copyBtn.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+      copyBtn.click();
+      await Promise.resolve();
+    });
+    expect(onCopy).toHaveBeenCalledTimes(1);
+    expect(view.onTrigger).not.toHaveBeenCalled();
+    expect(copyBtn.getAttribute("data-copied")).toBe("true");
+    expect(copyBtn.getAttribute("aria-label")).toBe("已复制");
+    expect(view.button.getAttribute("data-active-feedback")).toBe("true");
+
+    act(() => {
+      jest.advanceTimersByTime(1100);
+    });
+    expect(copyBtn.getAttribute("data-copied")).toBeNull();
+    expect(copyBtn.getAttribute("aria-label")).toBe("复制");
+
+    act(() => {
+      translateBtn.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    });
+    expect(view.onTrigger).toHaveBeenCalledTimes(1);
+  } finally {
+    view.cleanup();
+    jest.useRealTimers();
+  }
+});
+
+test("uses a wider right-edge guard when quick actions are enabled", () => {
+  const originalWidth = window.innerWidth;
+  Object.defineProperty(window, "innerWidth", {
+    configurable: true,
+    writable: true,
+    value: 320,
+  });
+
+  const view = renderTranBtn({
+    position: { x: 160, y: 80 },
+    onCopy: jest.fn(),
+  });
+  try {
+    expect(view.button.getAttribute("data-expand-dir")).toBe("left");
+  } finally {
+    view.cleanup();
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      writable: true,
+      value: originalWidth,
+    });
+  }
 });

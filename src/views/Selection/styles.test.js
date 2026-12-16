@@ -115,6 +115,10 @@ describe("selection Material 3 shapes", () => {
     expect(SELECTION_STYLES).toContain('.KT-tranbtn[data-expand-dir="left"]');
     expect(SELECTION_STYLES).toContain(".KT-tranbtn-surface::before");
     expect(SELECTION_STYLES).toContain(".KT-tranbtn-label-wrap");
+    expect(SELECTION_STYLES).toContain(".KT-tranbtn-bar");
+    expect(SELECTION_STYLES).toContain(".KT-tranbtn-actions-wrap");
+    expect(SELECTION_STYLES).toContain(".KT-tranbtn-action");
+    expect(SELECTION_STYLES).toContain(".KT-tranbtn-divider");
     expect(SELECTION_STYLES).toContain(".KT-selection-highlight__glass");
     expect(SELECTION_STYLES).toContain(".KT-selection-highlight__inner-glow");
     expect(
@@ -127,6 +131,34 @@ describe("selection Material 3 shapes", () => {
     expect(baseRule).toContain("opacity: var(--kt-tranbtn-opacity, 1)");
     expect(hoverRule).toContain("opacity: 1");
     expect(SELECTION_STYLES).toMatch(/\.KT-tranbtn:focus\s*\{[^}]*opacity: 1/);
+  });
+
+  test("applies Apple Liquid Glass styling to the floating translation panel without bouncy motion", () => {
+    const draggableRule = SELECTION_STYLES.match(
+      /\.KT-draggable\s*\{([^}]*)\}/
+    )?.[1];
+    const lightGlassRule = SELECTION_STYLES.match(
+      /\.kt-m3-root \.KT-draggable \.kt-translation-panel\.KT-draggable-body\s*\{([^}]*)\}/
+    )?.[1];
+    const darkGlassRule = SELECTION_STYLES.match(
+      /\.kt-m3-root\[data-theme="dark"\] \.KT-draggable \.kt-translation-panel\.KT-draggable-body\s*\{([^}]*)\}/
+    )?.[1];
+
+    expect(draggableRule).toContain("kt-tranbox-enter");
+    expect(draggableRule).not.toContain("--kt-spring");
+    expect(lightGlassRule).toContain(
+      "backdrop-filter: blur(28px) saturate(190%)"
+    );
+    expect(lightGlassRule).toContain("linear-gradient(");
+    expect(darkGlassRule).toContain(
+      "backdrop-filter: blur(28px) saturate(185%) brightness(1.06)"
+    );
+    expect(SELECTION_STYLES).toContain(
+      ".kt-m3-root .KT-draggable .kt-tranbox-header__menu"
+    );
+    expect(SELECTION_STYLES).toContain(
+      '.kt-m3-root[data-theme="dark"] .KT-draggable .kt-tranbox-header__menu'
+    );
   });
 
   test("keeps a complete keyboard focus fallback", () => {
