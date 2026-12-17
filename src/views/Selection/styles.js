@@ -56,6 +56,14 @@ export const SELECTION_STYLES = String.raw`
   background-color: rgba(15, 23, 42, .042);
   box-shadow: inset 0 0 0 .5px rgba(15, 23, 42, .06);
 }
+@media (hover: hover) {
+  .kt-m3-root .KT-draggable .kt-translation-panel.KT-draggable-body .MuiFilledInput-root:not(.Mui-disabled, .Mui-focused):hover {
+    background-color: rgba(15, 23, 42, .072);
+  }
+  .kt-m3-root .KT-draggable .kt-translation-panel.KT-draggable-body .kt-tranbox-header .MuiIconButton-root:not([aria-pressed="true"]):hover {
+    background-color: rgba(15, 23, 42, .065);
+  }
+}
 .kt-m3-root .KT-draggable .kt-translation-panel.KT-draggable-body .MuiFilledInput-root.Mui-focused {
   background-color: rgba(255, 255, 255, .74);
   box-shadow: 0 1px 4px rgba(15, 23, 42, .05);
@@ -102,6 +110,14 @@ export const SELECTION_STYLES = String.raw`
   background-color: rgba(255, 255, 255, .065);
   box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .08);
 }
+@media (hover: hover) {
+  .kt-m3-root[data-theme="dark"] .KT-draggable .kt-translation-panel.KT-draggable-body .MuiFilledInput-root:not(.Mui-disabled, .Mui-focused):hover {
+    background-color: rgba(255, 255, 255, .1);
+  }
+  .kt-m3-root[data-theme="dark"] .KT-draggable .kt-translation-panel.KT-draggable-body .kt-tranbox-header .MuiIconButton-root:not([aria-pressed="true"]):hover {
+    background-color: rgba(255, 255, 255, .1);
+  }
+}
 .kt-m3-root[data-theme="dark"] .KT-draggable .kt-translation-panel.KT-draggable-body .MuiFilledInput-root.Mui-focused {
   background-color: rgba(255, 255, 255, .1);
   box-shadow: 0 1px 4px rgba(0, 0, 0, .2);
@@ -123,16 +139,16 @@ export const SELECTION_STYLES = String.raw`
    默认仅呈现精巧 Y 标 Squircle；悬停或键盘聚焦时平滑展开为 [ Y 翻译 | 朗读 | 复制 ] 胶囊，
    保留统一毛玻璃材质、柔和纯白折射边与轻微上浮，无弹跳、闪烁或呼吸灯。 */
 @keyframes kt-tranbtn-enter {
-  from { opacity: 0; transform: translate3d(0, 3px, 0) scale(.94); }
-  to { opacity: var(--kt-tranbtn-opacity, 1); transform: translate3d(0, 0, 0) scale(1); }
+  from { opacity: 0; transform: translate3d(var(--kt-tranbtn-tx, 0px), 3px, 0) scale(.94); }
+  to { opacity: var(--kt-tranbtn-opacity, 1); transform: translate3d(var(--kt-tranbtn-tx, 0px), 0, 0) scale(1); }
 }
 
-.KT-tranbtn { box-sizing: border-box; min-width: var(--kt-tranbtn-size, 32px); height: var(--kt-tranbtn-size, 32px); opacity: var(--kt-tranbtn-opacity, 1); display: inline-flex; align-items: center; justify-content: flex-start; padding: 0; border: 0; overflow: hidden; border-radius: calc(var(--kt-tranbtn-size, 32px) * .28); appearance: none; background: linear-gradient(160deg, rgba(255, 255, 255, .8) 0%, rgba(246, 249, 255, .68) 54%, rgba(238, 244, 252, .76) 100%); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 0 0 .5px rgba(15, 23, 42, .12), inset 0 1px .5px rgba(255, 255, 255, .92), 0 2px 6px rgba(15, 23, 42, .08), 0 6px 16px rgba(15, 23, 42, .08); color: #007aff; cursor: pointer; font: inherit; transform: translate3d(0, 0, 0) scale(1); transition: transform .2s cubic-bezier(.25, .1, .25, 1), opacity 160ms ease, box-shadow .2s ease, background .2s ease; }
+.KT-tranbtn { box-sizing: border-box; --kt-tranbtn-tx: 0px; min-width: var(--kt-tranbtn-size, 32px); height: var(--kt-tranbtn-size, 32px); opacity: var(--kt-tranbtn-opacity, 1); display: inline-flex; align-items: center; justify-content: flex-start; padding: 0; border: 0; overflow: hidden; border-radius: calc(var(--kt-tranbtn-size, 32px) * .28); appearance: none; background: linear-gradient(160deg, rgba(255, 255, 255, .8) 0%, rgba(246, 249, 255, .68) 54%, rgba(238, 244, 252, .76) 100%); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 0 0 .5px rgba(15, 23, 42, .12), inset 0 1px .5px rgba(255, 255, 255, .92), 0 2px 6px rgba(15, 23, 42, .08), 0 6px 16px rgba(15, 23, 42, .08); color: #007aff; cursor: pointer; font: inherit; transform: translate3d(0, 0, 0) scale(1); transition: transform .2s cubic-bezier(.25, .1, .25, 1), opacity 160ms ease, box-shadow .2s ease, background .2s ease; }
 .KT-tranbtn:not([data-preview="true"]) { animation: kt-tranbtn-enter .2s cubic-bezier(.25, .1, .25, 1) backwards; }
 
 .KT-tranbtn[data-surface="dark"] { background: linear-gradient(160deg, rgba(255, 255, 255, .86) 0%, rgba(243, 247, 255, .76) 54%, rgba(234, 241, 252, .82) 100%); -webkit-backdrop-filter: blur(18px) saturate(190%) brightness(1.03); backdrop-filter: blur(18px) saturate(190%) brightness(1.03); box-shadow: 0 0 0 .5px rgba(255, 255, 255, .28), inset 0 1px .5px rgba(255, 255, 255, .94), 0 3px 10px rgba(0, 0, 0, .24), 0 8px 20px rgba(0, 0, 0, .16); }
 
-.KT-tranbtn[data-expand-dir="left"] { transform: translate3d(calc(-100% + var(--kt-tranbtn-size, 32px)), 0, 0) scale(1); }
+.KT-tranbtn[data-expand-dir="left"] { --kt-tranbtn-tx: calc(-100% + var(--kt-tranbtn-size, 32px)); transform: translate3d(calc(-100% + var(--kt-tranbtn-size, 32px)), 0, 0) scale(1); }
 
 /* 细腻液态玻璃边缘高光与顶部玻璃镜面反光带（克制纯白折射，无刺眼彩色霓虹） */
 .KT-tranbtn-surface { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }

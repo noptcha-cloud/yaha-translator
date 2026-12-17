@@ -246,6 +246,7 @@ export default function Selection({
             btnEvent={btnEvent}
             hoverDelay={triggerHoverDelay}
             label={i18n("translate", "Translate selection")}
+            selectionKey={activeSelectionText}
             onCopy={activeSelectionText ? handleQuickCopy : undefined}
             onSpeak={canQuickSpeak ? handleQuickSpeak : undefined}
             speaking={quickSpeaking}

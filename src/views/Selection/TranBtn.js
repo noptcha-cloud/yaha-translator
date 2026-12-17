@@ -11,17 +11,21 @@ const COPIED_FEEDBACK_MS = 1100;
 function resolveExpandDirection(x, btnSize, hasQuickActions = false) {
   if (typeof window === "undefined") return "right";
   const visualViewport = window.visualViewport;
-  const viewportRight =
-    (visualViewport?.offsetLeft || 0) +
-    (visualViewport?.width ||
-      document.documentElement?.clientWidth ||
-      window.innerWidth ||
-      0);
-  if (!viewportRight) return "right";
+  const viewportLeft = visualViewport?.offsetLeft || 0;
+  const viewportWidth =
+    visualViewport?.width ||
+    document.documentElement?.clientWidth ||
+    window.innerWidth ||
+    0;
+  const viewportRight = viewportLeft + viewportWidth;
+  if (!viewportWidth) return "right";
   const guard = hasQuickActions
     ? Math.max(EXPAND_ACTIONS_RIGHT_GUARD, btnSize * 4.5)
     : EXPAND_RIGHT_GUARD;
-  return x + btnSize + guard > viewportRight ? "left" : "right";
+  const spaceRight = viewportRight - (x + btnSize);
+  const spaceLeft = x - viewportLeft;
+  // 右侧空间不足且左侧可用空间更宽裕时才向左展开，避免窄屏场景反而向左裁切出视口。
+  return spaceRight < guard && spaceLeft > spaceRight ? "left" : "right";
 }
 
 function SpeakGlyph({ active }) {
@@ -132,6 +136,7 @@ export default function TranBtn({
   btnSize,
   btnOpacity,
   preview = false,
+  selectionKey,
   onCopy,
   onSpeak,
   speaking = false,
@@ -148,6 +153,8 @@ export default function TranBtn({
   const copiedTimerRef = useRef(null);
   const copyRequestIdRef = useRef(0);
   const mountedRef = useRef(true);
+  const resetContextKey = `${selectionKey ?? ""}:${position?.x ?? ""}:${position?.y ?? ""}`;
+  const lastResetKeyRef = useRef(resetContextKey);
   const [copied, setCopied] = useState(false);
   const [surface, setSurface] = useState("light");
   const [expandDir, setExpandDir] = useState(() =>
@@ -212,6 +219,18 @@ export default function TranBtn({
       window.visualViewport?.removeEventListener("resize", handleResize);
     };
   }, [preview, position?.x, appearance.btnSize, hasQuickActions]);
+
+  // 切换新选区或按钮重新定位时立即复位旧选区的“已复制”反馈，避免残留到新选区。
+  useEffect(() => {
+    if (lastResetKeyRef.current === resetContextKey) return;
+    lastResetKeyRef.current = resetContextKey;
+    copyRequestIdRef.current += 1;
+    if (copiedTimerRef.current) {
+      clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = null;
+    }
+    setCopied(false);
+  }, [resetContextKey]);
 
   // A pending hover trigger or copied feedback timer never outlives the button.
   useEffect(() => {
@@ -353,8 +372,8 @@ export default function TranBtn({
     position: preview ? "relative" : "fixed",
     "--kt-tranbtn-size": `${appearance.btnSize}px`,
     "--kt-tranbtn-opacity": appearance.btnOpacity,
-    left: position.x,
-    top: position.y,
+    left: position?.x || 0,
+    top: position?.y || 0,
     zIndex: preview ? undefined : 2147483646,
   };
 
@@ -403,6 +422,7 @@ export default function TranBtn({
                 aria-pressed={speaking}
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseUp={(e) => e.stopPropagation()}
+                onTouchEnd={(e) => e.stopPropagation()}
                 onClick={handleSpeakClick}
               >
                 <SpeakGlyph active={speaking} />
@@ -419,6 +439,7 @@ export default function TranBtn({
                 aria-label={copied ? copiedLabel : copyLabel}
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseUp={(e) => e.stopPropagation()}
+                onTouchEnd={(e) => e.stopPropagation()}
                 onClick={handleCopyClick}
               >
                 <CopyGlyph copied={copied} />

@@ -358,7 +358,7 @@ test("renders a non-nested quick-action toolbar for copy and speak without firin
   }
 });
 
-test("uses a wider right-edge guard when quick actions are enabled", () => {
+test("uses a wider right-edge guard when quick actions are enabled without flipping into smaller left space", () => {
   const originalWidth = window.innerWidth;
   Object.defineProperty(window, "innerWidth", {
     configurable: true,
@@ -366,18 +366,69 @@ test("uses a wider right-edge guard when quick actions are enabled", () => {
     value: 320,
   });
 
-  const view = renderTranBtn({
+  const rightEdgeView = renderTranBtn({
     position: { x: 160, y: 80 },
     onCopy: jest.fn(),
   });
+  const leftEdgeView = renderTranBtn({
+    position: { x: 60, y: 80 },
+    onCopy: jest.fn(),
+  });
   try {
-    expect(view.button.getAttribute("data-expand-dir")).toBe("left");
+    expect(rightEdgeView.button.getAttribute("data-expand-dir")).toBe("left");
+    expect(leftEdgeView.button.getAttribute("data-expand-dir")).toBe("right");
   } finally {
-    view.cleanup();
+    rightEdgeView.cleanup();
+    leftEdgeView.cleanup();
     Object.defineProperty(window, "innerWidth", {
       configurable: true,
       writable: true,
       value: originalWidth,
     });
+  }
+});
+
+test("clears copied feedback immediately when selection changes", async () => {
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  const onCopy = jest.fn(() => Promise.resolve(true));
+
+  try {
+    act(() => {
+      root.render(
+        <TranBtn
+          position={{ x: 20, y: 30 }}
+          btnEvent="onMouseUp"
+          onTrigger={jest.fn()}
+          selectionKey="first"
+          onCopy={onCopy}
+        />
+      );
+    });
+    const copyBtn = container.querySelector('[data-action="copy"]');
+    await act(async () => {
+      copyBtn.click();
+      await Promise.resolve();
+    });
+    expect(copyBtn.getAttribute("data-copied")).toBe("true");
+
+    act(() => {
+      root.render(
+        <TranBtn
+          position={{ x: 80, y: 90 }}
+          btnEvent="onMouseUp"
+          onTrigger={jest.fn()}
+          selectionKey="second"
+          onCopy={onCopy}
+        />
+      );
+    });
+    expect(
+      container.querySelector('[data-action="copy"]').getAttribute("data-copied")
+    ).toBeNull();
+  } finally {
+    act(() => root.unmount());
+    container.remove();
   }
 });
