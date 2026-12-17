@@ -244,7 +244,10 @@ describe("Explicit translation submissions", () => {
     act(() => input().focus());
     expect(submitButton()).toBeNull();
     updateDraft("Source text!");
-    expect(submitButton()).not.toBeNull();
+    const button = submitButton();
+    expect(button).not.toBeNull();
+    expect(button.getAttribute("data-action-mode")).toBe("submit");
+    expect(button.textContent).toContain("translate");
   });
 
   test("a failed request keeps a clickable retry button for an unchanged draft", async () => {
@@ -256,6 +259,8 @@ describe("Explicit translation submissions", () => {
     act(() => input().focus());
     const retryButton = submitButton();
     expect(retryButton).not.toBeNull();
+    expect(retryButton.getAttribute("data-action-mode")).toBe("retry");
+    expect(retryButton.textContent).toContain("retry");
 
     act(() => retryButton.click());
     await flushEffects();

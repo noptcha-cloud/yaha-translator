@@ -450,6 +450,20 @@ describe("TranCont", () => {
       act(() => root.unmount());
     });
 
+    test("shows a friendly refresh hint when the extension context is invalidated", async () => {
+      apiTranslate.mockRejectedValueOnce(
+        new Error("Extension context invalidated.")
+      );
+      const { container, root } = renderTranCont();
+      await flushEffects();
+      const helper = container.querySelector(".MuiFormHelperText-root");
+      expect(helper.textContent).toContain("extension_context_invalidated");
+      const refreshBtn = helper.querySelector(".kt-translation-refresh-btn");
+      expect(refreshBtn).not.toBeNull();
+      expect(refreshBtn.textContent).toContain("refresh_page");
+      act(() => root.unmount());
+    });
+
     test("waits for a detection-dependent target before sending one popup request", async () => {
       apiTranslate.mockResolvedValueOnce({ trText: "Detected target result" });
       const { container, root } = renderTranCont({

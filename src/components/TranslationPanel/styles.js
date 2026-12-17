@@ -59,8 +59,82 @@ export const TRANSLATION_PANEL_STYLES = String.raw`
 .kt-translation-panel__body .kt-translation-config { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; margin: 0; padding: 0; background: transparent; }
 .kt-translation-panel__body .kt-translation-config > .MuiGrid-item { min-width: 0; max-width: none; padding: 0 !important; }
 /* Include the input's 1px border when aligning actions with dictionary controls. */
-.kt-translation-panel__body .kt-translation-text-actions { gap: 0; right: -1px; }
+.kt-translation-panel__body .kt-translation-text-actions { align-items: center; gap: 0; right: -1px; }
 .kt-translation-panel__body .kt-translation-text-actions > .MuiIconButton-root { margin-left: 0; }
+/* 原文编辑提交 / 失败重试的轻量胶囊按钮：比单独对勾更直觉，克制融入 Apple 原生玻璃质感 */
+.kt-translation-panel__body .kt-translation-submit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  margin: 4px 2px 4px 0;
+  padding: 0 9px;
+  border: 1px solid color-mix(in srgb, var(--kt-pri) 22%, transparent);
+  border-radius: 999px;
+  appearance: none;
+  background: color-mix(in srgb, var(--kt-pri) 12%, transparent);
+  color: var(--kt-pri);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color .16s ease, border-color .16s ease, transform .14s ease;
+}
+.kt-translation-panel__body .kt-translation-submit-btn svg { width: 14px; height: 14px; flex: none; }
+@media (hover: hover) {
+  .kt-translation-panel__body .kt-translation-submit-btn:hover {
+    background: color-mix(in srgb, var(--kt-pri) 18%, transparent);
+    border-color: color-mix(in srgb, var(--kt-pri) 34%, transparent);
+  }
+}
+.kt-translation-panel__body .kt-translation-submit-btn:active { transform: scale(.96); }
+.kt-translation-panel__body .kt-translation-submit-btn:focus-visible { outline: 2px solid var(--kt-pri); outline-offset: 2px; }
+
+/* 扩展更新后脚本上下文失效的友好提示与一键刷新入口 */
+.kt-translation-panel__body .kt-translation-invalidated-hint {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.kt-translation-panel__body .kt-translation-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid color-mix(in srgb, var(--kt-pri) 24%, transparent);
+  border-radius: 999px;
+  appearance: none;
+  background: color-mix(in srgb, var(--kt-pri) 10%, transparent);
+  color: var(--kt-pri);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color .16s ease, border-color .16s ease, transform .14s ease;
+}
+.kt-translation-panel__body .kt-translation-refresh-btn svg { width: 13px; height: 13px; flex: none; }
+@media (hover: hover) {
+  .kt-translation-panel__body .kt-translation-refresh-btn:hover {
+    background: color-mix(in srgb, var(--kt-pri) 16%, transparent);
+    border-color: color-mix(in srgb, var(--kt-pri) 36%, transparent);
+  }
+}
+.kt-translation-panel__body .kt-translation-refresh-btn:active { transform: scale(.96); }
+.kt-translation-panel__body .kt-translation-refresh-btn:focus-visible { outline: 2px solid var(--kt-pri); outline-offset: 2px; }
+@media (forced-colors: active) {
+  .kt-translation-panel__body .kt-translation-submit-btn,
+  .kt-translation-panel__body .kt-translation-refresh-btn {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+}
 @container kt-translation-content (width < 420px) {
   .kt-translation-panel__body .kt-translation-config { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kt-translation-config > .kt-translation-config__service { grid-column: 1 / -1; }

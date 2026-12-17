@@ -59,6 +59,11 @@ const normalizeChunkText = (text) => {
   return text || "";
 };
 
+// 扩展更新或重新加载后，旧页面注入脚本调用扩展 API 会抛出该错误，需提示用户刷新当前页面。
+function isExtensionContextInvalidatedError(value) {
+  return /extension context invalidated/i.test(String(value || ""));
+}
+
 function getPopupErrorMessage(value, concise = false) {
   if (typeof value !== "string") return "";
   const message = value.replace(/\n\s*at\b[\s\S]*$/, "").trim();
@@ -86,6 +91,12 @@ function formatPopupError(error, i18n) {
   const raw = String(error || "")
     .replace(/^(?:Uncaught\s+)?(?:\w*Error):\s*/i, "")
     .trim();
+  if (isExtensionContextInvalidatedError(raw)) {
+    return i18n(
+      "extension_context_invalidated",
+      "Extension updated. Refresh this page to continue translating."
+    );
+  }
   const isAuthError = (message) =>
     /unauthorized|(?:missing|invalid|incorrect)\s+(?:an?\s+)?api[\s_-]*key|api[\s_-]*key\s+(?:is\s+)?(?:missing|required|invalid|incorrect)|(?:authentication|authorization)\s+(?:failed|failure)/i.test(
       message
@@ -635,6 +646,28 @@ export default function TranCont({
     );
   }
 
+  const isInvalidatedError = isExtensionContextInvalidatedError(error);
+  const displayError = isInvalidatedError
+    ? i18n(
+        "extension_context_invalidated",
+        "Extension updated. Refresh this page to continue translating."
+      )
+    : error;
+  const invalidatedHelper = isInvalidatedError ? (
+    <span className="kt-translation-invalidated-hint">
+      <span>{displayError}</span>
+      <button
+        type="button"
+        className="kt-translation-refresh-btn"
+        onPointerDown={onActionPointerDown}
+        onClick={() => window.location.reload()}
+      >
+        <ReplayRoundedIcon fontSize="inherit" />
+        <span>{i18n("refresh_page", "Refresh page")}</span>
+      </button>
+    </span>
+  ) : null;
+
   if (simpleStyle) {
     return (
       <Box
@@ -643,7 +676,7 @@ export default function TranCont({
         aria-busy={loading}
       >
         {error ? (
-          <Alert severity="error">{error}</Alert>
+          <Alert severity="error">{invalidatedHelper || displayError}</Alert>
         ) : trText ? (
           <Stack direction="row" spacing={1} alignItems="flex-start">
             {loading && (
@@ -710,7 +743,7 @@ export default function TranCont({
           },
         }}
         value={trText}
-        helperText={error}
+        helperText={invalidatedHelper || displayError}
         InputProps={{
           ...resultHeightLock.rootProps,
           readOnly: true,
@@ -799,8 +832,8 @@ export default function TranCont({
           whiteSpace: "nowrap",
         }}
       >
-        {!loading && (error || trText)
-          ? `${resultLabel}: ${error || trText}`
+        {!loading && (displayError || trText)
+          ? `${resultLabel}: ${displayError || trText}`
           : ""}
       </Box>
     </Box>

@@ -603,6 +603,8 @@ export const RU_I18N = {
   copy: `Копировать`,
   paste: `Вставить`,
   submit: `Отправить`,
+  extension_context_invalidated: `Расширение обновлено. Обновите страницу и повторите попытку`,
+  refresh_page: `Обновить страницу`,
   stop_speaking: `Остановить чтение`,
   read_source_aloud: `Читать оригинал вслух`,
   collect: `Сохранить`,

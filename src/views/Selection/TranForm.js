@@ -6,9 +6,12 @@ import MenuCheckGlyph from "../../components/MenuCheckGlyph";
 import Grid from "@mui/material/Grid";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
-import { CheckIcon as DoneIcon } from "../../components/icons";
+import {
+  CheckIcon as DoneIcon,
+  ContentPasteIcon,
+  ReplayRoundedIcon,
+} from "../../components/icons";
 import CircularProgress from "@mui/material/CircularProgress";
-import { ContentPasteIcon } from "../../components/icons";
 import { useI18n } from "../../hooks/I18n";
 import {
   OPT_LANGS_FROM_REVERSED as OPT_LANGS_FROM,
@@ -654,6 +657,14 @@ export default function TranForm({
       onActionPointerDown={preserveSourceFocus}
     />
   ));
+  const isDirtyDraft =
+    editMode &&
+    Boolean(editText.trim()) &&
+    editText.trim() !== String(text ?? "").trim();
+  const isRetryAction =
+    !isDirtyDraft && Boolean(editText.trim()) && failedApiSlugs.size > 0;
+  const showSubmitAction = isDirtyDraft || isRetryAction;
+
   return (
     <Stack
       ref={formRef}
@@ -1000,7 +1011,10 @@ export default function TranForm({
                   resize: gripStyle === "hidden" ? "vertical" : "none",
                   ...(isPlaygound
                     ? {}
-                    : { boxSizing: "border-box", paddingInlineEnd: 16 }),
+                    : {
+                        boxSizing: "border-box",
+                        paddingInlineEnd: showSubmitAction ? 96 : 16,
+                      }),
                 },
               }}
               sx={{
@@ -1047,18 +1061,26 @@ export default function TranForm({
                             }
                       }
                     >
-                      {(editMode &&
-                        editText.trim() &&
-                        editText.trim() !== String(text ?? "").trim()) ||
-                      (editText.trim() && failedApiSlugs.size > 0) ? (
-                        <IconButton
-                          size="small"
+                      {showSubmitAction ? (
+                        <button
+                          type="button"
+                          className="kt-translation-submit-btn"
+                          data-action-mode={isRetryAction ? "retry" : "submit"}
                           onClick={submitAndBlur}
                           title={i18n("submit")}
                           aria-label={i18n("submit")}
                         >
-                          <DoneIcon fontSize="inherit" />
-                        </IconButton>
+                          {isRetryAction ? (
+                            <ReplayRoundedIcon fontSize="inherit" />
+                          ) : (
+                            <DoneIcon fontSize="inherit" />
+                          )}
+                          <span>
+                            {isRetryAction
+                              ? i18n("retry")
+                              : i18n("translate")}
+                          </span>
+                        </button>
                       ) : !editText.trim() || !text ? (
                         <IconButton
                           size="small"
