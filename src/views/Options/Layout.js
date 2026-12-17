@@ -74,10 +74,15 @@ export function isNewerVersion(remoteVersion, currentVersion) {
 }
 
 export async function fetchLatestVersion({ signal, now = Date.now } = {}) {
-  const versionUrls = [
-    process.env.REACT_APP_VERSION_URL,
-    process.env.REACT_APP_VERSION_URL_GITHUB,
-  ].filter(Boolean);
+  // 去重：主地址与 GitHub 兜底地址相同时只请求一次，避免对同一主机做无意义重试
+  const versionUrls = Array.from(
+    new Set(
+      [
+        process.env.REACT_APP_VERSION_URL,
+        process.env.REACT_APP_VERSION_URL_GITHUB,
+      ].filter(Boolean)
+    )
+  );
   let lastError;
 
   for (const versionUrl of versionUrls) {
@@ -138,7 +143,8 @@ export default function Layout() {
       })
       .catch((error) => {
         if (error.name !== "AbortError") {
-          logger.child("options").error("fetch version error:", error);
+          // 更新检查属于非关键路径，瞬时网络失败用 warn 记录，避免污染扩展错误面板
+          logger.child("options").warn("fetch version error:", error);
         }
       });
     return () => {

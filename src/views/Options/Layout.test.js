@@ -328,6 +328,15 @@ describe("fetchLatestVersion", () => {
     );
   });
 
+  test("dedupes identical primary and GitHub URLs", async () => {
+    process.env.REACT_APP_VERSION_URL_GITHUB =
+      process.env.REACT_APP_VERSION_URL;
+    global.fetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    await expect(fetchLatestVersion()).rejects.toThrow("Failed to fetch");
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
   test("does not retry after an abort", async () => {
     const abortError = new Error("aborted");
     abortError.name = "AbortError";
@@ -478,6 +487,41 @@ describe("Layout checkUpdate setting effect", () => {
     const alertEl = container.querySelector(".kt-options-version-alert");
     expect(alertEl).not.toBeNull();
 
+    act(() => root.unmount());
+  });
+
+  test("logs a warn instead of an error when the version check fails", async () => {
+    mockCheckUpdate = true;
+    global.fetch.mockRejectedValue(new TypeError("Failed to fetch"));
+    const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(<Layout />);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining("[WARN]"),
+      "fetch version error:",
+      expect.any(TypeError)
+    );
+    expect(
+      errorSpy.mock.calls.some((args) =>
+        args.some(
+          (arg) => typeof arg === "string" && arg.includes("fetch version error")
+        )
+      )
+    ).toBe(false);
+
+    warnSpy.mockRestore();
+    errorSpy.mockRestore();
     act(() => root.unmount());
   });
 
