@@ -507,11 +507,13 @@ describe("Layout checkUpdate setting effect", () => {
       await Promise.resolve();
     });
 
-    expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining("[WARN]"),
-      "fetch version error:",
-      expect.any(TypeError)
+    // 浏览器环境下 logger 会在消息前插入 %c 样式参数，这里只校验级别与错误对象
+    const warnCall = warnSpy.mock.calls.find((args) =>
+      args.includes("fetch version error:")
     );
+    expect(warnCall).toBeDefined();
+    expect(warnCall[0]).toContain("[WARN]");
+    expect(warnCall[warnCall.length - 1]).toBeInstanceOf(TypeError);
     expect(
       errorSpy.mock.calls.some((args) =>
         args.some(
