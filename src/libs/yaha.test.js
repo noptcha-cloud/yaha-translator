@@ -20,7 +20,7 @@ jest.mock("./log", () => ({
 }));
 
 const { browser } = require("./browser");
-const { fetchYaha, connectYaha } = require("./yaha");
+const { fetchYaha, connectYaha, __writeStateForTests } = require("./yaha");
 const { STOKEY_YAHA, YAHA_CONNECT_URL } = require("../config/yaha");
 
 global.crypto = {
@@ -32,6 +32,18 @@ const response = (status = 200) => ({
   ok: status >= 200 && status < 300,
   json: async () => ({ key: "new-key", email: "user@example.com" }),
 });
+
+// 有状态的 storage mock：写入会真正影响后续读取，用于验证并发场景。
+const useStatefulStorage = (initial = {}) => {
+  let state = { ...initial };
+  browser.storage.local.get.mockImplementation(async (key) => ({
+    [key]: state,
+  }));
+  browser.storage.local.set.mockImplementation(async (patch) => {
+    state = patch[STOKEY_YAHA];
+  });
+  return () => state;
+};
 
 describe("yaha network retry", () => {
   beforeEach(() => {
@@ -101,5 +113,77 @@ describe("yaha network retry", () => {
 
     await expect(connectYaha()).resolves.toBe("new-key");
     expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test("reuses a key refreshed by another request instead of reconnecting again", async () => {
+    useStatefulStorage({ key: "old-key", email: "user@example.com" });
+    let resolveSecond401;
+    const second401 = new Promise((resolve) => {
+      resolveSecond401 = resolve;
+    });
+    let oldKeyCalls = 0;
+    let connectCalls = 0;
+    global.fetch.mockImplementation((url, init) => {
+      if (url === YAHA_CONNECT_URL) {
+        connectCalls += 1;
+        return Promise.resolve(response(200));
+      }
+      if (init.headers.Authorization === "Bearer old-key") {
+        oldKeyCalls += 1;
+        return oldKeyCalls === 1 ? Promise.resolve(response(401)) : second401;
+      }
+      return Promise.resolve(response(200));
+    });
+
+    const first = fetchYaha("https://yaha.ai/v1/translate", {
+      method: "POST",
+    });
+    const second = fetchYaha("https://yaha.ai/v1/translate", {
+      method: "POST",
+    });
+
+    await first;
+    resolveSecond401(response(401));
+    await second;
+
+    expect(connectCalls).toBe(1);
+    const newKeyCalls = global.fetch.mock.calls.filter(
+      ([url, init]) =>
+        url !== YAHA_CONNECT_URL &&
+        init.headers.Authorization === "Bearer new-key"
+    );
+    expect(newKeyCalls).toHaveLength(2);
+  });
+
+  test("opens only one login tab when concurrent requests are unauthenticated", async () => {
+    useStatefulStorage({});
+    global.fetch.mockResolvedValue(response(401));
+
+    const results = await Promise.allSettled([
+      fetchYaha("https://yaha.ai/v1/translate", { method: "POST" }),
+      fetchYaha("https://yaha.ai/v1/translate", { method: "POST" }),
+    ]);
+
+    expect(results.every((result) => result.status === "rejected")).toBe(true);
+    expect(browser.tabs.create).toHaveBeenCalledTimes(1);
+  });
+
+  test("serializes concurrent state writes so neither update is lost", async () => {
+    const store = {};
+    browser.storage.local.get.mockImplementation(async (key) => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return { [key]: store[key] };
+    });
+    browser.storage.local.set.mockImplementation(async (patch) => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      Object.assign(store, patch);
+    });
+
+    await Promise.all([
+      __writeStateForTests({ key: "k1" }),
+      __writeStateForTests({ email: "a@b.c" }),
+    ]);
+
+    expect(store[STOKEY_YAHA]).toEqual({ key: "k1", email: "a@b.c" });
   });
 });

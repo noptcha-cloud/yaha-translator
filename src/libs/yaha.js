@@ -69,10 +69,24 @@ async function readState() {
   return stored?.[STOKEY_YAHA] || {};
 }
 
-async function writeState(patch) {
-  const next = { ...(await readState()), ...patch };
-  await browser.storage.local.set({ [STOKEY_YAHA]: next });
-  return next;
+// 串行化 storage 的读改写，避免并发写入互相覆盖（例如 lastPromptAt 与 key）。
+let writeQueue = Promise.resolve();
+
+function updateState(updater) {
+  const run = async () => {
+    const current = await readState();
+    const next = updater(current);
+    if (next === current) return current;
+    await browser.storage.local.set({ [STOKEY_YAHA]: next });
+    return next;
+  };
+  const result = writeQueue.then(run, run);
+  writeQueue = result.catch(() => {});
+  return result;
+}
+
+function writeState(patch) {
+  return updateState((current) => ({ ...current, ...patch }));
 }
 
 function randomDeviceId() {
@@ -80,11 +94,20 @@ function randomDeviceId() {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function openLoginPage() {
-  const { lastPromptAt = 0 } = await readState();
-  if (Date.now() - lastPromptAt < LOGIN_PROMPT_INTERVAL) return;
-  await writeState({ lastPromptAt: Date.now() });
-  await browser.tabs.create({ url: YAHA_LOGIN_URL });
+// 并发请求同时未登录时共用同一次打开登录页，避免一次弹出多个标签页。
+let loginPrompt = null;
+
+function openLoginPage() {
+  if (loginPrompt) return loginPrompt;
+  loginPrompt = (async () => {
+    const { lastPromptAt = 0 } = await readState();
+    if (Date.now() - lastPromptAt < LOGIN_PROMPT_INTERVAL) return;
+    await writeState({ lastPromptAt: Date.now() });
+    await browser.tabs.create({ url: YAHA_LOGIN_URL });
+  })().finally(() => {
+    loginPrompt = null;
+  });
+  return loginPrompt;
 }
 
 // 并发的翻译请求共用同一次连接，避免同时领出多把 key（服务端会把先领的那把作废）。
@@ -217,8 +240,18 @@ export async function fetchYaha(input, init = {}) {
     const res = await fetchWithRetry(input, withKey(init, key));
     if (res.status !== 401) return res;
 
-    await writeState({ key: "" });
-    key = await connectYaha({ interactive: true });
+    const failedKey = key;
+    // 并发请求可能同时收到 401：如果别的请求已经换上了新 key，直接复用，
+    // 避免再领一把把刚换上的 key 作废。
+    const latest = await updateState((current) =>
+      current.key && current.key !== failedKey
+        ? current
+        : { ...current, key: "" }
+    );
+    key =
+      latest.key && latest.key !== failedKey
+        ? latest.key
+        : await connectYaha({ interactive: true });
     return await fetchWithRetry(input, withKey(init, key));
   } catch (error) {
     if (isNetworkError(error)) {
@@ -272,3 +305,6 @@ export async function tryConnectYahaOnSiteVisit(url) {
     // 还没登录：等下一次访问或翻译时再试。
   }
 }
+
+// 供测试验证写入串行化，不对外使用。
+export const __writeStateForTests = writeState;
