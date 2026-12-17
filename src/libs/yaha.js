@@ -10,6 +10,7 @@
  */
 
 import { browser } from "./browser";
+import { logger } from "./log";
 import {
   YAHA_ORIGIN,
   YAHA_CONNECT_URL,
@@ -21,6 +22,37 @@ import {
 
 // 自动打开登录页的最小间隔：翻译一个页面会触发很多请求，不能每个请求都弹一个标签页。
 const LOGIN_PROMPT_INTERVAL = 10 * 60 * 1000;
+
+// 网络层瞬时失败（连接被重置、代理抖动等）时的重试等待时间（毫秒）。
+const NETWORK_RETRY_DELAYS = [300, 900];
+
+const isNetworkError = (error) =>
+  error instanceof TypeError ||
+  /Failed to fetch|NetworkError|Load failed/i.test(error?.message || "");
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * 带网络错误重试的 fetch：只对网络层失败重试，HTTP 错误响应和主动取消不重试。
+ * @param {string} input 请求 URL。
+ * @param {Object} init Fetch 初始化参数。
+ * @returns {Promise<Response>}
+ */
+async function fetchWithRetry(input, init) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await fetch(input, init);
+    } catch (error) {
+      const canRetry =
+        isNetworkError(error) && attempt < NETWORK_RETRY_DELAYS.length;
+      if (!canRetry) throw error;
+      if (init?.signal?.aborted) {
+        throw new DOMException("The operation was aborted.", "AbortError");
+      }
+      await sleep(NETWORK_RETRY_DELAYS[attempt]);
+    }
+  }
+}
 
 export class YahaAuthError extends Error {
   constructor(message) {
@@ -70,7 +102,7 @@ export function connectYaha({ interactive = false } = {}) {
     connecting = (async () => {
       const state = await readState();
       const deviceId = state.deviceId || randomDeviceId();
-      const res = await fetch(YAHA_CONNECT_URL, {
+      const res = await fetchWithRetry(YAHA_CONNECT_URL, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -181,12 +213,19 @@ export async function fetchYaha(input, init = {}) {
   }
   if (!key) key = await connectYaha({ interactive: true });
 
-  const res = await fetch(input, withKey(init, key));
-  if (res.status !== 401) return res;
+  try {
+    const res = await fetchWithRetry(input, withKey(init, key));
+    if (res.status !== 401) return res;
 
-  await writeState({ key: "" });
-  key = await connectYaha({ interactive: true });
-  return fetch(input, withKey(init, key));
+    await writeState({ key: "" });
+    key = await connectYaha({ interactive: true });
+    return await fetchWithRetry(input, withKey(init, key));
+  } catch (error) {
+    if (isNetworkError(error)) {
+      logger.child("yaha").warn("fetch failed", input, error);
+    }
+    throw error;
+  }
 }
 
 /**
