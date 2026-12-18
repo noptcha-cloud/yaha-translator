@@ -18,9 +18,9 @@ export function runYahaSiteBridge() {
   root.dataset.yahaTranslator = process.env.REACT_APP_VERSION || "1";
 
   const publish = (account) => {
-    root.dataset.yahaTranslatorAccount = account?.connected
-      ? account.email || "connected"
-      : "";
+    const next = account?.connected ? account.email || "connected" : "";
+    if (root.dataset.yahaTranslatorAccount === next) return;
+    root.dataset.yahaTranslatorAccount = next;
     window.dispatchEvent(new Event("yaha-translator:status"));
   };
 

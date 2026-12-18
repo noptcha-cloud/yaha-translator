@@ -29,8 +29,12 @@ const NETWORK_RETRY_DELAYS = [300, 900];
 // 服务端瞬时错误：429 限流与 502/503/504 网关错误，值得有限重试。
 const RETRYABLE_STATUS = new Set([429, 502, 503, 504]);
 
-// Retry-After 最长等待时间，避免服务端给出超长等待卡住翻译。
+// Retry-After 最长等待时间，超过则直接放弃重试，避免服务端给出超长等待卡住翻译。
 const MAX_RETRY_AFTER_MS = 5000;
+
+// 账号连接与登录请求的超时时间，避免网络挂起时弹窗一直等待。
+const CONNECT_TIMEOUT_MS = 15000;
+const QUOTA_TIMEOUT_MS = 10000;
 
 // 只匹配浏览器网络层失败，避免把 Invalid name 之类的编程错误也当成网络抖动重试。
 const NETWORK_ERROR_PATTERN =
@@ -39,6 +43,9 @@ const NETWORK_ERROR_PATTERN =
 const isNetworkError = (error) =>
   error?.name === "TypeError" &&
   NETWORK_ERROR_PATTERN.test(error?.message || "");
+
+// 登录前的邮箱格式基本校验，避免明显无效的输入发到服务端。
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
 
 const abortError = () =>
   new DOMException("The operation was aborted.", "AbortError");
@@ -61,18 +68,27 @@ const sleep = (ms, signal) =>
     signal?.addEventListener("abort", onAbort, { once: true });
   });
 
-/** 解析 Retry-After（秒数或 HTTP 日期），限制在合理范围内。 */
+/** 生成超时信号；优先用原生 AbortSignal.timeout，旧环境回退到手动计时。 */
+const timeoutSignal = (ms) => {
+  if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) {
+    return AbortSignal.timeout(ms);
+  }
+  const controller = new AbortController();
+  setTimeout(
+    () => controller.abort(new DOMException("Timeout", "TimeoutError")),
+    ms
+  );
+  return controller.signal;
+};
+
+/** 解析 Retry-After（秒数或 HTTP 日期），返回毫秒；无效时返回 0。 */
 const retryAfterMs = (res) => {
   const raw = res?.headers?.get?.("Retry-After");
   if (!raw) return 0;
   const seconds = Number(raw);
-  if (Number.isFinite(seconds)) {
-    return Math.min(Math.max(seconds * 1000, 0), MAX_RETRY_AFTER_MS);
-  }
+  if (Number.isFinite(seconds)) return Math.max(seconds * 1000, 0);
   const date = Date.parse(raw);
-  if (Number.isFinite(date)) {
-    return Math.min(Math.max(date - Date.now(), 0), MAX_RETRY_AFTER_MS);
-  }
+  if (Number.isFinite(date)) return Math.max(date - Date.now(), 0);
   return 0;
 };
 
@@ -81,22 +97,32 @@ const retryDelay = (attempt) =>
   NETWORK_RETRY_DELAYS[attempt] + Math.random() * 100;
 
 /**
- * 带重试的 fetch：网络层失败与 429/502/503/504 有限重试，其它 HTTP 错误和主动取消不重试。
- * 注意 POST 翻译在网关错误时重试可能重复计费，这里只做最多 2 次有限重试。
+ * 带重试的 fetch：网络层失败与 429 有限重试；502/503/504 只对 GET/HEAD 重试，
+ * 避免 POST 翻译重复计费。其它 HTTP 错误和主动取消不重试。
  * @param {string} input 请求 URL。
  * @param {Object} init Fetch 初始化参数。
  * @returns {Promise<Response>}
  */
 async function fetchWithRetry(input, init) {
+  const method = String(init?.method || "GET").toUpperCase();
+  const isIdempotent = method === "GET" || method === "HEAD";
   for (let attempt = 0; ; attempt += 1) {
     try {
       const res = await fetch(input, init);
       const canRetryStatus =
-        RETRYABLE_STATUS.has(res.status) &&
-        attempt < NETWORK_RETRY_DELAYS.length;
+        attempt < NETWORK_RETRY_DELAYS.length &&
+        (res.status === 429 ||
+          (isIdempotent && RETRYABLE_STATUS.has(res.status)));
       if (!canRetryStatus) return res;
-      const delay = Math.max(retryDelay(attempt), retryAfterMs(res));
-      await sleep(delay, init?.signal);
+      const wait = retryAfterMs(res);
+      if (wait > MAX_RETRY_AFTER_MS) return res;
+      // 丢弃本次响应体，避免未读取的 body 占着连接。
+      try {
+        await res.body?.cancel?.();
+      } catch {
+        // 取消失败不影响重试。
+      }
+      await sleep(Math.max(retryDelay(attempt), wait), init?.signal);
     } catch (error) {
       const canRetry =
         isNetworkError(error) && attempt < NETWORK_RETRY_DELAYS.length;
@@ -230,9 +256,17 @@ export function connectYaha({ interactive = false } = {}) {
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ deviceId }),
+        signal: timeoutSignal(CONNECT_TIMEOUT_MS),
       });
       if (res.status === 401) {
-        await writeState({ deviceId, key: "", email: "" });
+        // 状态已经是未登录时跳过写入，避免每次访问 yaha.ai 都触发一次 storage 写。
+        await updateState((current) =>
+          current.deviceId === deviceId &&
+          current.key === "" &&
+          current.email === ""
+            ? current
+            : { ...current, deviceId, key: "", email: "" }
+        );
         throw new YahaAuthError("not signed in");
       }
       if (!res.ok) throw new Error(`yaha.ai connect failed: ${res.status}`);
@@ -289,13 +323,18 @@ export async function loginYaha({
     } catch (err) {
       return {
         connected: false,
-        error: err instanceof YahaAuthError ? "no_session" : "network",
+        error:
+          err instanceof YahaAuthError
+            ? "no_session"
+            : isNetworkError(err)
+              ? "network"
+              : "failed",
       };
     }
     return getYahaAccount();
   }
   const trimmedEmail = email.trim();
-  if (!trimmedEmail || !password) {
+  if (!EMAIL_PATTERN.test(trimmedEmail) || !password) {
     return { connected: false, error: "failed" };
   }
   const state = await readState();
@@ -307,6 +346,7 @@ export async function loginYaha({
       credentials: "omit",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: trimmedEmail, password, deviceId }),
+      signal: timeoutSignal(CONNECT_TIMEOUT_MS),
     });
   } catch {
     return { connected: false, error: "network" };
@@ -379,7 +419,7 @@ export async function fetchYaha(input, init = {}) {
     }
     return retryRes;
   } catch (error) {
-    if (isNetworkError(error)) {
+    if (error?.name !== "AbortError") {
       logger.child("yaha").warn("fetch failed", input, error);
     }
     throw error;
@@ -401,10 +441,15 @@ export async function getYahaAccount() {
     }
   }
   try {
-    const res = await fetchYaha(YAHA_QUOTA_URL, { method: "GET" });
+    const res = await fetchYaha(YAHA_QUOTA_URL, {
+      method: "GET",
+      signal: timeoutSignal(QUOTA_TIMEOUT_MS),
+    });
     if (!res.ok) return { connected: true, email, error: "quota_failed" };
     const data = await res.json().catch(() => null);
-    if (!data) return { connected: true, email, error: "quota_failed" };
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return { connected: true, email, error: "quota_failed" };
+    }
     return { connected: true, ...data };
   } catch (err) {
     if (err instanceof YahaAuthError) return { connected: false };

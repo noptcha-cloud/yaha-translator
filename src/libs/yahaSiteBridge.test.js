@@ -89,4 +89,29 @@ describe("runYahaSiteBridge", () => {
     expect(document.documentElement.dataset.yahaTranslator).toBeUndefined();
     expect(sendBgMsg).not.toHaveBeenCalled();
   });
+
+  test("does not dispatch duplicate status events", async () => {
+    sendBgMsg.mockResolvedValue({ connected: true, email: "user@example.com" });
+    const listener = jest.fn();
+    window.addEventListener("yaha-translator:status", listener);
+
+    runYahaSiteBridge();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    browser.__listeners.forEach((fn) =>
+      fn(
+        {
+          [STOKEY_YAHA]: {
+            newValue: { key: "k", email: "user@example.com" },
+          },
+        },
+        "local"
+      )
+    );
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    window.removeEventListener("yaha-translator:status", listener);
+  });
 });

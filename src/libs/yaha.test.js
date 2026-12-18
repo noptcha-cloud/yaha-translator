@@ -23,13 +23,18 @@ jest.mock("./browser", () => {
   };
 });
 
-jest.mock("./log", () => ({
-  logger: {
-    child: () => ({ warn: jest.fn(), info: jest.fn(), error: jest.fn() }),
-  },
-}));
+jest.mock("./log", () => {
+  const warn = jest.fn();
+  return {
+    logger: {
+      child: () => ({ warn, info: jest.fn(), error: jest.fn() }),
+    },
+    __warn: warn,
+  };
+});
 
 const { browser } = require("./browser");
+const { __warn } = require("./log");
 const {
   fetchYaha,
   connectYaha,
@@ -396,10 +401,9 @@ describe("yaha network retry", () => {
     });
   });
 
-  test("fetchYaha retries 429 and 503 responses", async () => {
+  test("fetchYaha retries 429 responses", async () => {
     global.fetch
       .mockResolvedValueOnce({ status: 429, ok: false, headers: new Headers() })
-      .mockResolvedValueOnce({ status: 503, ok: false, headers: new Headers() })
       .mockResolvedValueOnce(response(200));
 
     const res = await fetchYaha("https://yaha.ai/v1/translate", {
@@ -407,7 +411,7 @@ describe("yaha network retry", () => {
     });
 
     expect(res.status).toBe(200);
-    expect(global.fetch).toHaveBeenCalledTimes(3);
+    expect(global.fetch).toHaveBeenCalledTimes(2);
   });
 
   test("fetchYaha does not retry a 400 response", async () => {
@@ -495,6 +499,135 @@ describe("yaha network retry", () => {
 
     expect(result).toEqual({ connected: false, error: "failed" });
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  test("fetchYaha cancels the retryable response body before retrying", async () => {
+    const cancel = jest.fn(async () => {});
+    global.fetch
+      .mockResolvedValueOnce({
+        status: 429,
+        ok: false,
+        headers: new Headers(),
+        body: { cancel },
+      })
+      .mockResolvedValueOnce(response(200));
+
+    await fetchYaha("https://yaha.ai/v1/translate", { method: "POST" });
+
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  test("fetchYaha gives up when Retry-After exceeds the cap", async () => {
+    global.fetch.mockResolvedValueOnce({
+      status: 429,
+      ok: false,
+      headers: new Headers({ "Retry-After": "60" }),
+    });
+
+    const res = await fetchYaha("https://yaha.ai/v1/translate", {
+      method: "POST",
+    });
+
+    expect(res.status).toBe(429);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test("connectYaha passes a timeout signal to fetch", async () => {
+    browser.storage.local.get.mockResolvedValue({ [STOKEY_YAHA]: {} });
+    global.fetch.mockResolvedValueOnce(response(200));
+
+    await connectYaha();
+
+    expect(global.fetch.mock.calls[0][1].signal).toBeDefined();
+  });
+
+  test("loginYaha useSession reports server failures as failed", async () => {
+    browser.storage.local.get.mockResolvedValue({ [STOKEY_YAHA]: {} });
+    global.fetch.mockResolvedValueOnce({
+      status: 500,
+      ok: false,
+      headers: new Headers(),
+    });
+
+    const result = await loginYaha({ useSession: true });
+
+    expect(result).toEqual({ connected: false, error: "failed" });
+  });
+
+  test("loginYaha rejects an invalid email without a request", async () => {
+    const result = await loginYaha({
+      email: "not-an-email",
+      password: "pw",
+    });
+
+    expect(result).toEqual({ connected: false, error: "failed" });
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  test("getYahaAccount treats a non-object quota response as quota_failed", async () => {
+    useStatefulStorage({ key: "old-key", email: "user@example.com" });
+    global.fetch.mockResolvedValue({
+      status: 200,
+      ok: true,
+      json: async () => "ok",
+    });
+
+    const account = await getYahaAccount();
+
+    expect(account).toMatchObject({
+      connected: true,
+      email: "user@example.com",
+      error: "quota_failed",
+    });
+  });
+
+  test("fetchYaha logs non-network failures", async () => {
+    global.fetch.mockRejectedValueOnce(new Error("boom"));
+
+    await expect(
+      fetchYaha("https://yaha.ai/v1/translate", { method: "POST" })
+    ).rejects.toThrow("boom");
+    expect(__warn).toHaveBeenCalled();
+  });
+
+  test("connectYaha skips rewriting state when already signed out", async () => {
+    const getState = useStatefulStorage({
+      deviceId: "dev-1",
+      key: "",
+      email: "",
+    });
+    global.fetch.mockResolvedValue(response(401));
+
+    await expect(connectYaha()).rejects.toMatchObject({
+      name: "YahaAuthError",
+    });
+
+    expect(browser.storage.local.set).not.toHaveBeenCalled();
+    expect(getState()).toEqual({ deviceId: "dev-1", key: "", email: "" });
+  });
+
+  test("fetchYaha retries 503 for GET but not for POST", async () => {
+    global.fetch
+      .mockResolvedValueOnce({ status: 503, ok: false, headers: new Headers() })
+      .mockResolvedValueOnce(response(200));
+
+    const getRes = await fetchYaha("https://yaha.ai/v1/translate/quota", {
+      method: "GET",
+    });
+    expect(getRes.status).toBe(200);
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+
+    global.fetch.mockClear();
+    global.fetch.mockResolvedValueOnce({
+      status: 503,
+      ok: false,
+      headers: new Headers(),
+    });
+    const postRes = await fetchYaha("https://yaha.ai/v1/translate", {
+      method: "POST",
+    });
+    expect(postRes.status).toBe(503);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 });
 
