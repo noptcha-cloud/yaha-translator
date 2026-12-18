@@ -20,12 +20,55 @@ jest.mock("./log", () => ({
 }));
 
 const { browser } = require("./browser");
-const { fetchYaha, connectYaha, __writeStateForTests } = require("./yaha");
-const { STOKEY_YAHA, YAHA_CONNECT_URL } = require("../config/yaha");
+const {
+  fetchYaha,
+  connectYaha,
+  loginYaha,
+  isYahaApiUrl,
+  __writeStateForTests,
+} = require("./yaha");
+const {
+  STOKEY_YAHA,
+  YAHA_CONNECT_URL,
+  YAHA_SIGNIN_URL,
+} = require("../config/yaha");
 
 global.crypto = {
   getRandomValues: (bytes) => bytes.fill(1),
 };
+
+// jsdom 没有 Headers，补一个最小实现供 withKey 使用。
+if (typeof global.Headers === "undefined") {
+  global.Headers = class Headers {
+    constructor(init = {}) {
+      this.map = new Map();
+      if (init instanceof Headers) {
+        init.forEach((value, key) => this.set(key, value));
+      } else if (Array.isArray(init)) {
+        init.forEach(([key, value]) => this.set(key, value));
+      } else {
+        Object.entries(init || {}).forEach(([key, value]) =>
+          this.set(key, value)
+        );
+      }
+    }
+    set(key, value) {
+      this.map.set(String(key).toLowerCase(), String(value));
+    }
+    get(key) {
+      return this.map.get(String(key).toLowerCase()) ?? null;
+    }
+    has(key) {
+      return this.map.has(String(key).toLowerCase());
+    }
+    forEach(callback) {
+      this.map.forEach((value, key) => callback(value, key));
+    }
+    entries() {
+      return this.map.entries();
+    }
+  };
+}
 
 const response = (status = 200) => ({
   status,
@@ -69,7 +112,7 @@ describe("yaha network retry", () => {
 
     expect(res.status).toBe(200);
     expect(global.fetch).toHaveBeenCalledTimes(2);
-    expect(global.fetch.mock.calls[1][1].headers.Authorization).toBe(
+    expect(global.fetch.mock.calls[1][1].headers.get("Authorization")).toBe(
       "Bearer old-key"
     );
   });
@@ -100,7 +143,7 @@ describe("yaha network retry", () => {
     expect(res.status).toBe(200);
     expect(global.fetch).toHaveBeenCalledTimes(3);
     expect(global.fetch.mock.calls[1][0]).toBe(YAHA_CONNECT_URL);
-    expect(global.fetch.mock.calls[2][1].headers.Authorization).toBe(
+    expect(global.fetch.mock.calls[2][1].headers.get("Authorization")).toBe(
       "Bearer new-key"
     );
   });
@@ -128,7 +171,7 @@ describe("yaha network retry", () => {
         connectCalls += 1;
         return Promise.resolve(response(200));
       }
-      if (init.headers.Authorization === "Bearer old-key") {
+      if (init.headers.get("Authorization") === "Bearer old-key") {
         oldKeyCalls += 1;
         return oldKeyCalls === 1 ? Promise.resolve(response(401)) : second401;
       }
@@ -150,7 +193,7 @@ describe("yaha network retry", () => {
     const newKeyCalls = global.fetch.mock.calls.filter(
       ([url, init]) =>
         url !== YAHA_CONNECT_URL &&
-        init.headers.Authorization === "Bearer new-key"
+        init.headers.get("Authorization") === "Bearer new-key"
     );
     expect(newKeyCalls).toHaveLength(2);
   });
@@ -185,5 +228,111 @@ describe("yaha network retry", () => {
     ]);
 
     expect(store[STOKEY_YAHA]).toEqual({ key: "k1", email: "a@b.c" });
+  });
+
+  test("fetchYaha does not retry a non-network TypeError", async () => {
+    const invalidName = new TypeError(
+      "Failed to execute 'fetch': Invalid name"
+    );
+    global.fetch.mockRejectedValueOnce(invalidName);
+
+    await expect(
+      fetchYaha("https://yaha.ai/v1/translate", { method: "POST" })
+    ).rejects.toBe(invalidName);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test("fetchYaha aborts immediately while waiting to retry", async () => {
+    const controller = new AbortController();
+    global.fetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    setTimeout(() => controller.abort(), 10);
+
+    const startedAt = Date.now();
+    await expect(
+      fetchYaha("https://yaha.ai/v1/translate", {
+        method: "POST",
+        signal: controller.signal,
+      })
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(Date.now() - startedAt).toBeLessThan(250);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test("loginYaha retries a transient network error", async () => {
+    useStatefulStorage({});
+    global.fetch
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({
+        status: 200,
+        ok: true,
+        json: async () => ({ key: "login-key", email: "user@example.com" }),
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        ok: true,
+        json: async () => ({ used: 1, limit: 200 }),
+      });
+
+    const account = await loginYaha({
+      email: "user@example.com",
+      password: "pw",
+    });
+
+    expect(account).toMatchObject({ connected: true, used: 1, limit: 200 });
+    expect(global.fetch.mock.calls[0][0]).toBe(YAHA_SIGNIN_URL);
+    expect(global.fetch.mock.calls[1][0]).toBe(YAHA_SIGNIN_URL);
+  });
+
+  test("connectYaha reports an invalid response body clearly", async () => {
+    browser.storage.local.get.mockResolvedValue({ [STOKEY_YAHA]: {} });
+    global.fetch.mockResolvedValueOnce({
+      status: 200,
+      ok: true,
+      json: async () => {
+        throw new SyntaxError("Unexpected token <");
+      },
+    });
+
+    await expect(connectYaha()).rejects.toThrow(
+      "yaha.ai connect returned invalid response"
+    );
+  });
+
+  test("fetchYaha preserves existing Headers when adding the key", async () => {
+    global.fetch.mockResolvedValueOnce(response(200));
+
+    await fetchYaha("https://yaha.ai/v1/translate", {
+      method: "POST",
+      headers: new Headers({ "Content-Type": "application/json" }),
+    });
+
+    const headers = global.fetch.mock.calls[0][1].headers;
+    expect(headers.get("Content-Type")).toBe("application/json");
+    expect(headers.get("Authorization")).toBe("Bearer old-key");
+  });
+
+  test("connectYaha still reports YahaAuthError when opening the login tab fails", async () => {
+    useStatefulStorage({});
+    global.fetch.mockResolvedValue(response(401));
+    browser.tabs.create.mockRejectedValueOnce(new Error("tabs unavailable"));
+
+    await expect(connectYaha({ interactive: true })).rejects.toMatchObject({
+      name: "YahaAuthError",
+    });
+  });
+});
+
+describe("isYahaApiUrl", () => {
+  test.each([
+    ["https://yaha.ai/v1/translate", true],
+    ["https://yaha.ai/v1/translate/quota", true],
+    ["https://yaha.ai/v1evil", false],
+    ["https://yaha.ai.evil.com/v1/translate", false],
+    ["https://evil.com/https://yaha.ai/v1/translate", false],
+    ["https://yaha.ai/v2/translate", false],
+    ["not a url", false],
+    [null, false],
+  ])("%s -> %s", (url, expected) => {
+    expect(isYahaApiUrl(url)).toBe(expected);
   });
 });

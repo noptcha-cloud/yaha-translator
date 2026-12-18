@@ -26,11 +26,34 @@ const LOGIN_PROMPT_INTERVAL = 10 * 60 * 1000;
 // 网络层瞬时失败（连接被重置、代理抖动等）时的重试等待时间（毫秒）。
 const NETWORK_RETRY_DELAYS = [300, 900];
 
-const isNetworkError = (error) =>
-  error instanceof TypeError ||
-  /Failed to fetch|NetworkError|Load failed/i.test(error?.message || "");
+// 只匹配浏览器网络层失败，避免把 Invalid name 之类的编程错误也当成网络抖动重试。
+const NETWORK_ERROR_PATTERN =
+  /Failed to fetch|NetworkError|Load failed|fetch failed/i;
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const isNetworkError = (error) =>
+  error?.name === "TypeError" &&
+  NETWORK_ERROR_PATTERN.test(error?.message || "");
+
+const abortError = () =>
+  new DOMException("The operation was aborted.", "AbortError");
+
+/** 可被 AbortSignal 打断的等待，取消时立即结束而不是等完整个重试间隔。 */
+const sleep = (ms, signal) =>
+  new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(abortError());
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(abortError());
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 
 /**
  * 带网络错误重试的 fetch：只对网络层失败重试，HTTP 错误响应和主动取消不重试。
@@ -46,10 +69,7 @@ async function fetchWithRetry(input, init) {
       const canRetry =
         isNetworkError(error) && attempt < NETWORK_RETRY_DELAYS.length;
       if (!canRetry) throw error;
-      if (init?.signal?.aborted) {
-        throw new DOMException("The operation was aborted.", "AbortError");
-      }
-      await sleep(NETWORK_RETRY_DELAYS[attempt]);
+      await sleep(NETWORK_RETRY_DELAYS[attempt], init?.signal);
     }
   }
 }
@@ -61,8 +81,20 @@ export class YahaAuthError extends Error {
   }
 }
 
-export const isYahaApiUrl = (url) =>
-  typeof url === "string" && url.startsWith(`${YAHA_ORIGIN}/v1/`);
+const YAHA_ORIGIN_URL = new URL(YAHA_ORIGIN);
+
+export const isYahaApiUrl = (url) => {
+  if (typeof url !== "string") return false;
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.origin === YAHA_ORIGIN_URL.origin &&
+      parsed.pathname.startsWith("/v1/")
+    );
+  } catch {
+    return false;
+  }
+};
 
 async function readState() {
   const stored = await browser.storage.local.get(STOKEY_YAHA);
@@ -136,7 +168,11 @@ export function connectYaha({ interactive = false } = {}) {
         throw new YahaAuthError("not signed in");
       }
       if (!res.ok) throw new Error(`yaha.ai connect failed: ${res.status}`);
-      const { key, email } = await res.json();
+      const data = await res.json().catch(() => null);
+      if (!data?.key) {
+        throw new Error("yaha.ai connect returned invalid response");
+      }
+      const { key, email } = data;
       await writeState({
         deviceId,
         key,
@@ -151,7 +187,13 @@ export function connectYaha({ interactive = false } = {}) {
   }
   return connecting.catch(async (err) => {
     if (err instanceof YahaAuthError) {
-      if (interactive) await openLoginPage();
+      if (interactive) {
+        try {
+          await openLoginPage();
+        } catch {
+          // 打开登录页失败不应掩盖"未登录"这个真正的错误。
+        }
+      }
       throw new YahaAuthError(
         "请先登录 yaha.ai 后再翻译（Sign in to yaha.ai to translate）"
       );
@@ -188,7 +230,7 @@ export async function loginYaha({
   const deviceId = state.deviceId || randomDeviceId();
   let res;
   try {
-    res = await fetch(YAHA_SIGNIN_URL, {
+    res = await fetchWithRetry(YAHA_SIGNIN_URL, {
       method: "POST",
       credentials: "omit",
       headers: { "Content-Type": "application/json" },
@@ -215,10 +257,11 @@ export async function loginYaha({
   return getYahaAccount();
 }
 
-const withKey = (init, key) => ({
-  ...init,
-  headers: { ...init?.headers, Authorization: `Bearer ${key}` },
-});
+const withKey = (init, key) => {
+  const headers = new Headers(init?.headers);
+  headers.set("Authorization", `Bearer ${key}`);
+  return { ...init, headers };
+};
 
 /**
  * 发往 yaha.ai API 的请求：自动带上 key，没有就先领；key 被撤销时重领并重试一次。
