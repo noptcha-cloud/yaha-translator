@@ -7,8 +7,9 @@
  * DOM 属性是两边都能读到的最简单通道。属性里只有版本号和账号邮箱，没有密钥。
  */
 
+import { browser } from "./browser";
 import { sendBgMsg } from "./msg";
-import { MSG_YAHA_ACCOUNT, YAHA_ORIGIN } from "../config/yaha";
+import { MSG_YAHA_ACCOUNT, STOKEY_YAHA, YAHA_ORIGIN } from "../config/yaha";
 
 export function runYahaSiteBridge() {
   if (window.location.origin !== YAHA_ORIGIN || window.top !== window) return;
@@ -25,4 +26,11 @@ export function runYahaSiteBridge() {
 
   // 读取账号状态时，后台发现还没有 key 会用当前的站点登录会话静默领取一把。
   sendBgMsg(MSG_YAHA_ACCOUNT).then(publish, () => publish(null));
+
+  // 弹窗登录/退出或后台换 key 后实时刷新页面标记，不用刷新页面。
+  browser?.storage?.onChanged?.addListener?.((changes, areaName) => {
+    if (areaName !== "local" || !changes?.[STOKEY_YAHA]) return;
+    const next = changes[STOKEY_YAHA].newValue || {};
+    publish(next.key ? { connected: true, email: next.email } : null);
+  });
 }

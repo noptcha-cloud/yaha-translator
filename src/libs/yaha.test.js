@@ -36,6 +36,7 @@ const {
   loginYaha,
   getYahaAccount,
   isYahaApiUrl,
+  tryConnectYahaOnSiteVisit,
   __writeStateForTests,
   __resetStateCacheForTests,
 } = require("./yaha");
@@ -431,7 +432,7 @@ describe("yaha network retry", () => {
       {
         id: 7,
         windowId: 3,
-        url: "https://yaha.ai/login?next=%2Fextension%3Fconnected%3D1",
+        url: "https://yaha.ai/login",
       },
     ]);
 
@@ -442,6 +443,58 @@ describe("yaha network retry", () => {
     expect(browser.tabs.create).not.toHaveBeenCalled();
     expect(browser.tabs.update).toHaveBeenCalledWith(7, { active: true });
     expect(browser.windows.update).toHaveBeenCalledWith(3, { focused: true });
+  });
+
+  test("tryConnectYahaOnSiteVisit only connects for yaha.ai origins", async () => {
+    useStatefulStorage({});
+    global.fetch.mockResolvedValue(response(200));
+
+    await tryConnectYahaOnSiteVisit("https://yaha.ai.evil.com/extension");
+    expect(global.fetch).not.toHaveBeenCalled();
+
+    await tryConnectYahaOnSiteVisit("https://yaha.ai/extension");
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test("getYahaAccount reports invalid quota JSON as quota_failed", async () => {
+    useStatefulStorage({ key: "old-key", email: "user@example.com" });
+    global.fetch.mockResolvedValue({
+      status: 200,
+      ok: true,
+      json: async () => {
+        throw new SyntaxError("Unexpected token <");
+      },
+    });
+
+    const account = await getYahaAccount();
+
+    expect(account).toMatchObject({
+      connected: true,
+      email: "user@example.com",
+      error: "quota_failed",
+    });
+  });
+
+  test("fetchYaha clears the key and throws YahaAuthError when a refreshed key still gets 401", async () => {
+    const getState = useStatefulStorage({
+      key: "old-key",
+      email: "user@example.com",
+    });
+    global.fetch.mockImplementation((url) =>
+      Promise.resolve(url === YAHA_CONNECT_URL ? response(200) : response(401))
+    );
+
+    await expect(
+      fetchYaha("https://yaha.ai/v1/translate", { method: "POST" })
+    ).rejects.toMatchObject({ name: "YahaAuthError" });
+    expect(getState().key).toBe("");
+  });
+
+  test("loginYaha rejects empty credentials without a request", async () => {
+    const result = await loginYaha({ email: "  ", password: "" });
+
+    expect(result).toEqual({ connected: false, error: "failed" });
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 });
 

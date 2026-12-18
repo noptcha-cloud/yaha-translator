@@ -183,9 +183,17 @@ function openLoginPage() {
     const tabs = await browser.tabs
       .query({ url: `${YAHA_ORIGIN}/*` })
       .catch(() => []);
-    const loginTab = tabs?.find((tab) =>
-      String(tab.url || "").startsWith(YAHA_LOGIN_URL)
-    );
+    const loginTab = tabs?.find((tab) => {
+      try {
+        const parsed = new URL(tab.url || "");
+        return (
+          parsed.origin === YAHA_ORIGIN_URL.origin &&
+          parsed.pathname === "/login"
+        );
+      } catch {
+        return false;
+      }
+    });
     if (loginTab?.id != null) {
       await browser.tabs.update(loginTab.id, { active: true }).catch(() => {});
       if (loginTab.windowId != null) {
@@ -286,6 +294,10 @@ export async function loginYaha({
     }
     return getYahaAccount();
   }
+  const trimmedEmail = email.trim();
+  if (!trimmedEmail || !password) {
+    return { connected: false, error: "failed" };
+  }
   const state = await readState();
   const deviceId = state.deviceId || randomDeviceId();
   let res;
@@ -294,7 +306,7 @@ export async function loginYaha({
       method: "POST",
       credentials: "omit",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email.trim(), password, deviceId }),
+      body: JSON.stringify({ email: trimmedEmail, password, deviceId }),
     });
   } catch {
     return { connected: false, error: "network" };
@@ -355,7 +367,17 @@ export async function fetchYaha(input, init = {}) {
       latest.key && latest.key !== failedKey
         ? latest.key
         : await connectYaha({ interactive: true });
-    return await fetchWithRetry(input, withKey(init, key));
+    const retryRes = await fetchWithRetry(input, withKey(init, key));
+    if (retryRes.status === 401) {
+      // 换了新 key 仍然 401：清掉当前 key，让上层显示可读的未登录错误。
+      await updateState((current) =>
+        current.key === key ? { ...current, key: "" } : current
+      );
+      throw new YahaAuthError(
+        "请先登录 yaha.ai 后再翻译（Sign in to yaha.ai to translate）"
+      );
+    }
+    return retryRes;
   } catch (error) {
     if (isNetworkError(error)) {
       logger.child("yaha").warn("fetch failed", input, error);
@@ -381,7 +403,9 @@ export async function getYahaAccount() {
   try {
     const res = await fetchYaha(YAHA_QUOTA_URL, { method: "GET" });
     if (!res.ok) return { connected: true, email, error: "quota_failed" };
-    return { connected: true, ...(await res.json()) };
+    const data = await res.json().catch(() => null);
+    if (!data) return { connected: true, email, error: "quota_failed" };
+    return { connected: true, ...data };
   } catch (err) {
     if (err instanceof YahaAuthError) return { connected: false };
     return { connected: true, email, error: "network" };
@@ -399,7 +423,12 @@ export async function disconnectYaha() {
 
 /** 用户在 yaha.ai 完成登录后（标签页加载完成）静默补连，登录即生效。 */
 export async function tryConnectYahaOnSiteVisit(url) {
-  if (typeof url !== "string" || !url.startsWith(`${YAHA_ORIGIN}/`)) return;
+  if (typeof url !== "string") return;
+  try {
+    if (new URL(url).origin !== YAHA_ORIGIN_URL.origin) return;
+  } catch {
+    return;
+  }
   const { key, signedOut } = await readState();
   if (key || signedOut) return;
   try {
