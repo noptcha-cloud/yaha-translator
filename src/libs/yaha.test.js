@@ -1,5 +1,6 @@
 jest.mock("./browser", () => {
   const store = {};
+  const listeners = [];
   return {
     browser: {
       storage: {
@@ -7,8 +8,17 @@ jest.mock("./browser", () => {
           get: jest.fn(async (key) => ({ [key]: store[key] })),
           set: jest.fn(async (patch) => Object.assign(store, patch)),
         },
+        onChanged: {
+          addListener: jest.fn((fn) => listeners.push(fn)),
+        },
       },
-      tabs: { create: jest.fn() },
+      tabs: {
+        create: jest.fn(),
+        query: jest.fn(async () => []),
+        update: jest.fn(async () => {}),
+      },
+      windows: { update: jest.fn(async () => {}) },
+      __listeners: listeners,
     },
   };
 });
@@ -24,8 +34,10 @@ const {
   fetchYaha,
   connectYaha,
   loginYaha,
+  getYahaAccount,
   isYahaApiUrl,
   __writeStateForTests,
+  __resetStateCacheForTests,
 } = require("./yaha");
 const {
   STOKEY_YAHA,
@@ -91,9 +103,13 @@ const useStatefulStorage = (initial = {}) => {
 describe("yaha network retry", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    __resetStateCacheForTests();
     browser.storage.local.get.mockImplementation(async (key) => ({
       [key]: { key: "old-key", email: "user@example.com" },
     }));
+    browser.tabs.query.mockResolvedValue([]);
+    browser.tabs.update.mockResolvedValue(undefined);
+    browser.windows.update.mockResolvedValue(undefined);
     global.fetch = jest.fn();
   });
 
@@ -319,6 +335,113 @@ describe("yaha network retry", () => {
     await expect(connectYaha({ interactive: true })).rejects.toMatchObject({
       name: "YahaAuthError",
     });
+  });
+
+  test("caches account state between requests", async () => {
+    useStatefulStorage({ key: "old-key", email: "user@example.com" });
+    global.fetch.mockResolvedValue(response(200));
+
+    await fetchYaha("https://yaha.ai/v1/translate", { method: "POST" });
+    await fetchYaha("https://yaha.ai/v1/translate", { method: "POST" });
+
+    expect(browser.storage.local.get).toHaveBeenCalledTimes(1);
+  });
+
+  test("refreshes cached state when storage changes externally", async () => {
+    useStatefulStorage({ key: "old-key", email: "user@example.com" });
+    global.fetch.mockResolvedValue(response(200));
+
+    await fetchYaha("https://yaha.ai/v1/translate", { method: "POST" });
+    browser.__listeners.forEach((listener) =>
+      listener(
+        { [STOKEY_YAHA]: { newValue: { key: "external-key" } } },
+        "local"
+      )
+    );
+    await fetchYaha("https://yaha.ai/v1/translate", { method: "POST" });
+
+    expect(global.fetch.mock.calls[1][1].headers.get("Authorization")).toBe(
+      "Bearer external-key"
+    );
+  });
+
+  test("getYahaAccount reports network errors while keeping the account connected", async () => {
+    useStatefulStorage({ key: "old-key", email: "user@example.com" });
+    global.fetch.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    const account = await getYahaAccount();
+
+    expect(account).toMatchObject({
+      connected: true,
+      email: "user@example.com",
+      error: "network",
+    });
+  });
+
+  test("getYahaAccount reports quota failures", async () => {
+    useStatefulStorage({ key: "old-key", email: "user@example.com" });
+    global.fetch.mockResolvedValue({
+      status: 500,
+      ok: false,
+      headers: new Headers(),
+    });
+
+    const account = await getYahaAccount();
+
+    expect(account).toMatchObject({
+      connected: true,
+      email: "user@example.com",
+      error: "quota_failed",
+    });
+  });
+
+  test("fetchYaha retries 429 and 503 responses", async () => {
+    global.fetch
+      .mockResolvedValueOnce({ status: 429, ok: false, headers: new Headers() })
+      .mockResolvedValueOnce({ status: 503, ok: false, headers: new Headers() })
+      .mockResolvedValueOnce(response(200));
+
+    const res = await fetchYaha("https://yaha.ai/v1/translate", {
+      method: "POST",
+    });
+
+    expect(res.status).toBe(200);
+    expect(global.fetch).toHaveBeenCalledTimes(3);
+  });
+
+  test("fetchYaha does not retry a 400 response", async () => {
+    global.fetch.mockResolvedValueOnce({
+      status: 400,
+      ok: false,
+      headers: new Headers(),
+    });
+
+    const res = await fetchYaha("https://yaha.ai/v1/translate", {
+      method: "POST",
+    });
+
+    expect(res.status).toBe(400);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test("reuses an existing yaha.ai login tab instead of opening a new one", async () => {
+    useStatefulStorage({});
+    global.fetch.mockResolvedValue(response(401));
+    browser.tabs.query.mockResolvedValueOnce([
+      {
+        id: 7,
+        windowId: 3,
+        url: "https://yaha.ai/login?next=%2Fextension%3Fconnected%3D1",
+      },
+    ]);
+
+    await expect(connectYaha({ interactive: true })).rejects.toMatchObject({
+      name: "YahaAuthError",
+    });
+
+    expect(browser.tabs.create).not.toHaveBeenCalled();
+    expect(browser.tabs.update).toHaveBeenCalledWith(7, { active: true });
+    expect(browser.windows.update).toHaveBeenCalledWith(3, { focused: true });
   });
 });
 

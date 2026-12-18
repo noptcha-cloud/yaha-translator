@@ -26,6 +26,12 @@ const LOGIN_PROMPT_INTERVAL = 10 * 60 * 1000;
 // 网络层瞬时失败（连接被重置、代理抖动等）时的重试等待时间（毫秒）。
 const NETWORK_RETRY_DELAYS = [300, 900];
 
+// 服务端瞬时错误：429 限流与 502/503/504 网关错误，值得有限重试。
+const RETRYABLE_STATUS = new Set([429, 502, 503, 504]);
+
+// Retry-After 最长等待时间，避免服务端给出超长等待卡住翻译。
+const MAX_RETRY_AFTER_MS = 5000;
+
 // 只匹配浏览器网络层失败，避免把 Invalid name 之类的编程错误也当成网络抖动重试。
 const NETWORK_ERROR_PATTERN =
   /Failed to fetch|NetworkError|Load failed|fetch failed/i;
@@ -55,8 +61,28 @@ const sleep = (ms, signal) =>
     signal?.addEventListener("abort", onAbort, { once: true });
   });
 
+/** 解析 Retry-After（秒数或 HTTP 日期），限制在合理范围内。 */
+const retryAfterMs = (res) => {
+  const raw = res?.headers?.get?.("Retry-After");
+  if (!raw) return 0;
+  const seconds = Number(raw);
+  if (Number.isFinite(seconds)) {
+    return Math.min(Math.max(seconds * 1000, 0), MAX_RETRY_AFTER_MS);
+  }
+  const date = Date.parse(raw);
+  if (Number.isFinite(date)) {
+    return Math.min(Math.max(date - Date.now(), 0), MAX_RETRY_AFTER_MS);
+  }
+  return 0;
+};
+
+// 重试等待加 0-100ms 随机抖动，避免并发请求同时重试再次打满服务端。
+const retryDelay = (attempt) =>
+  NETWORK_RETRY_DELAYS[attempt] + Math.random() * 100;
+
 /**
- * 带网络错误重试的 fetch：只对网络层失败重试，HTTP 错误响应和主动取消不重试。
+ * 带重试的 fetch：网络层失败与 429/502/503/504 有限重试，其它 HTTP 错误和主动取消不重试。
+ * 注意 POST 翻译在网关错误时重试可能重复计费，这里只做最多 2 次有限重试。
  * @param {string} input 请求 URL。
  * @param {Object} init Fetch 初始化参数。
  * @returns {Promise<Response>}
@@ -64,12 +90,18 @@ const sleep = (ms, signal) =>
 async function fetchWithRetry(input, init) {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await fetch(input, init);
+      const res = await fetch(input, init);
+      const canRetryStatus =
+        RETRYABLE_STATUS.has(res.status) &&
+        attempt < NETWORK_RETRY_DELAYS.length;
+      if (!canRetryStatus) return res;
+      const delay = Math.max(retryDelay(attempt), retryAfterMs(res));
+      await sleep(delay, init?.signal);
     } catch (error) {
       const canRetry =
         isNetworkError(error) && attempt < NETWORK_RETRY_DELAYS.length;
       if (!canRetry) throw error;
-      await sleep(NETWORK_RETRY_DELAYS[attempt], init?.signal);
+      await sleep(retryDelay(attempt), init?.signal);
     }
   }
 }
@@ -96,10 +128,21 @@ export const isYahaApiUrl = (url) => {
   }
 };
 
+// 账号状态的内存缓存：长页面翻译会连续发很多请求，避免每次都读 storage。
+let stateCache = null;
+
 async function readState() {
+  if (stateCache) return stateCache;
   const stored = await browser.storage.local.get(STOKEY_YAHA);
-  return stored?.[STOKEY_YAHA] || {};
+  stateCache = stored?.[STOKEY_YAHA] || {};
+  return stateCache;
 }
+
+// 其它上下文（弹窗、设置页）改了账号状态时同步更新缓存。
+browser?.storage?.onChanged?.addListener?.((changes, areaName) => {
+  if (areaName !== "local" || !changes?.[STOKEY_YAHA]) return;
+  stateCache = changes[STOKEY_YAHA].newValue || {};
+});
 
 // 串行化 storage 的读改写，避免并发写入互相覆盖（例如 lastPromptAt 与 key）。
 let writeQueue = Promise.resolve();
@@ -110,6 +153,7 @@ function updateState(updater) {
     const next = updater(current);
     if (next === current) return current;
     await browser.storage.local.set({ [STOKEY_YAHA]: next });
+    stateCache = next;
     return next;
   };
   const result = writeQueue.then(run, run);
@@ -135,6 +179,22 @@ function openLoginPage() {
     const { lastPromptAt = 0 } = await readState();
     if (Date.now() - lastPromptAt < LOGIN_PROMPT_INTERVAL) return;
     await writeState({ lastPromptAt: Date.now() });
+    // 已经开着登录页时直接切过去，避免重复开标签。
+    const tabs = await browser.tabs
+      .query({ url: `${YAHA_ORIGIN}/*` })
+      .catch(() => []);
+    const loginTab = tabs?.find((tab) =>
+      String(tab.url || "").startsWith(YAHA_LOGIN_URL)
+    );
+    if (loginTab?.id != null) {
+      await browser.tabs.update(loginTab.id, { active: true }).catch(() => {});
+      if (loginTab.windowId != null) {
+        await browser.windows
+          ?.update?.(loginTab.windowId, { focused: true })
+          .catch(() => {});
+      }
+      return;
+    }
     await browser.tabs.create({ url: YAHA_LOGIN_URL });
   })().finally(() => {
     loginPrompt = null;
@@ -320,11 +380,11 @@ export async function getYahaAccount() {
   }
   try {
     const res = await fetchYaha(YAHA_QUOTA_URL, { method: "GET" });
-    if (!res.ok) return { connected: true, email };
+    if (!res.ok) return { connected: true, email, error: "quota_failed" };
     return { connected: true, ...(await res.json()) };
   } catch (err) {
     if (err instanceof YahaAuthError) return { connected: false };
-    return { connected: true, email };
+    return { connected: true, email, error: "network" };
   }
 }
 
@@ -349,5 +409,8 @@ export async function tryConnectYahaOnSiteVisit(url) {
   }
 }
 
-// 供测试验证写入串行化，不对外使用。
+// 供测试验证写入串行化与重置缓存，不对外使用。
 export const __writeStateForTests = writeState;
+export const __resetStateCacheForTests = () => {
+  stateCache = null;
+};
